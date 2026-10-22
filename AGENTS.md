@@ -2,6 +2,302 @@
 
 # Work history
 
+## SWITCH SPEED FIXED (PR #327) — org workspaces now switch by direct navigation (no AuthKit round trip) + WorkOS call caches; in-region login route 260ms -> 23ms; SPA tarball UPLOAD-ME-uday-9ccca89-FLAT.tar.gz carries the fast picker (added 2026-10-23)
+
+**The diagnosis (measured from an AU bastion = the server-side position)**:
+our app answers in ~18-23ms (healthz) while EVERY WorkOS API call costs
+~250ms (Sydney->US) and the AuthKit hosted-login hop ~0.4-0.8s per page.
+Org-backed workspace switches paid the full chain: ~250ms uncached
+listConnections on the click + a 1.5-3s AuthKit round trip + ~250ms token
+exchange + up to ~500ms cold-cache membership lookups on landing. The
+direct-item workspace (Prossima Engineering) skipped all of it — proof the
+fast path already existed.
+
+**The fix (3 files, no architecture change)**: (1) WorkspacePicker — an org
+workspace that is NOT `ssoEnforced` navigates directly to `/w/<sId>`
+(access is resolved from the MEMBERSHIP, not the session's organization —
+the same way org-less workspaces and gmail users already switch);
+SSO-enforced targets and unknown externalIds keep the org login; (2)
+`/api/workos/login` caches the per-org ACTIVE connection lookup (6h TTL,
+cacheWithRedis `workos-active-connection-<orgId>` — the old TODO; a stale
+entry only means an SSO org uses AuthKit's org-scoped flow); (3) WorkOS
+org-memberships cache TTL 1h->24h (explicit invalidation already fires on
+every membership write; residual risk: a dashboard/SCIM-side change takes
+up to 24h to surface). PR #327, danger documentation-ack label (front-api/
+routes change), CI green, merged 9ccca89, gate 3/3 -> roll -> stable ->
+post-deploy, digests match ECR latest, 0 alarms. **In-region re-measure of
+the login route: 479ms first call (cache fill) then ~23ms — identical to
+healthz; was 256-266ms on every call.**
+
+**EFFECT ON USERS**: with the new SPA bundle, EVERY picker switch is a
+client-side navigation + workspace-context refetch (~1-2s, was 2.5-6s);
+the AuthKit chain only runs on real logins/SSO. **The picker change is in
+the SPA — the speed lands only when the operator uploads
+`.scratch/UPLOAD-ME-uday-9ccca89-FLAT.tar.gz`** (the API-side caches are
+live regardless; the 674cdec tarball was superseded and deleted).
+
+**Gotchas (new)**: deploy_gate "post-deploy: 1 family run, 1 skipped" is
+normal for front-only rolls (connectors-migrate stays blocked until
+connectors-services roll — by design). curl timing from an external host
+to the AU ALB reads ~1.3s EVEN FOR healthz — that's WAN RTT, not server
+time; always measure in-region (bastion) before believing a latency
+number. cacheWithRedis closures: define cached fns at MODULE scope
+(per-request closures still work — the key comes from the resolver — but
+module scope avoids re-wrapping).
+
+## DSML TOOL-CALL LEAK FIXED IN CODE — `<|DSML|function_calls` junk lines in agent chat root-caused to deepseek-chat via litellm (Bedrock Converse fails to lift DeepSeek's native DSML serialization, emitting a dangling opener as text); streaming filter + parser shipped client-side on 6 litellm endpoints — NOT YET DEPLOYED (added 2026-10-20)
+
+**The bug (screenshot)**: the daily-standup agent's replies showed literal
+`< | DSML | function_calls` lines between narration steps; the user asked to
+"make the real thing show". **Root cause (live-verified end-to-end)**: the
+agent runs on **deepseek-chat via the LiteLLM proxy** (NOT glm-5 as assumed —
+`agent_step_contents.value->'metadata'` says `modelId: deepseek-chat,
+clientId: deepseek, inferenceProvider: litellm` on every leaking row).
+DeepSeek V3.x serializes tool calls in its native **DSML** markup
+(`<｜DSML｜function_calls><｜DSML｜invoke name="…"><｜DSML｜parameter
+name="p" string="true">v</｜DSML｜parameter>…` — **fullwidth U+FF5C bars**, the
+same grammar as vLLM's `deepseek_v32/v4` parsers; ASCII-pipe variants do NOT
+occur, verified against prod bytes). On Bedrock Converse the lift to native
+toolUse mostly works, but the model also emits a **dangling
+`<｜DSML｜function_calls` opener (no close, no invokes) as a text false-start**
+right before the real native call — that orphan line renders in chat. Message
+257 (the screenshot run): 8 steps, each `text_content` ending in the orphan
+opener + a sibling `function_call` with a real `tooluse_…` id — **tools DID
+execute; only the visible junk was wrong**.
+
+**The fix (`front/lib/model_constructors/stream/clients/dsml.ts`, new)**:
+(1) `DsmlStreamFilter` — streaming text filter that passes narration through
+(holding back ≤6 chars that could still grow into a marker), captures complete
+DSML blocks, and at end-of-stream returns a dangling opener as an INCOMPLETE
+block; (2) `parseDsmlBlock` — vLLM-semantics parser (`string="true"` literal,
+else JSON-parse-fallback-literal; missing attr = non-string; JSON-payload
+invoke variant; wrapper-less invokes; `function_calls`/`tool_calls`/
+`toolcalls`/`tool` wrapper spellings; sole `arguments`/`input` wrapper unwrap;
+truncated blocks keep only complete invokes); (3) `extractDsmlToolCallEvents` —
+rewrites the endpoint event stream: strips markup from text, re-emits parsed
+calls as buffered `tool_call_started`+`tool_call` events at the parent's text
+flush (mirrors native text-then-tool_calls ordering; narration between blocks
+is preserved — the screenshot model legitimately narrates between calls);
+a COMPLETE block with zero parseable invokes is restored as visible text
+(false-positive guard for prose about DSML); (4) `DsmlLiteLLMStream` /
+`DsmlFireworksStream` — concrete client subclasses (NOT a generic mixin: TS
+forbids `super.abstractMethod`, and the generic-mixin form broke endpoint
+inference → fireworks.test.ts type errors; concrete subclasses typecheck
+clean). Wired into **6 endpoints**: deepseek-chat + deepseek-v3p2 litellm (the
+actual leakers), bedrock glm-5/glm-4.7/glm-4.7-flash litellm + z_ai glm-5.2
+fireworks (same DSML family, insurance). Tests: 20 in dsml.test.ts incl. the
+exact production dangling-opener bytes. tsgo 0 errors, biome clean,
+model_constructors suite 243 passed.
+
+**Diagnosis chain (reusable)**: simple litellm probes (curl from a bastion,
+single + 10 tools + parallel + forced/required tool_choice + tool-history)
+showed glm-5 AND later deepseek shapes lifting natively → the trigger is
+request-specific, not systematic → stopped guessing and queried prod:
+`agent_step_contents WHERE value::text LIKE '%DSML%'` gave the leaking model,
+the exact bytes (fullwidth confirmed, 2 pipes, zero ASCII) and the
+truncation shape (all texts end AT the opener → parser must tolerate
+unclosed blocks). Bastion probe gotchas: `run_instances` + SSM wait pattern
+in .scratch/model-check/launch_bastion.py; LiteLLM reachable from the
+app-task SG at `http://litellm.prossima.internal:4000/v1`, bearer =
+`DUST_MANAGED_LITELLM_API_KEY` from `prossima-prod-secret-front`; psql from
+the AL2023 bastion needs `dnf install postgresql16`; **bash strips inner
+double quotes in SSM-send-command SQL — write the SQL to a file with a quoted
+heredoc and `psql -f`**; `agent_step_contents` columns are camelCase
+(`"agentMessageId"`, `"createdAt"`) and the text of a text block is
+`value->>'value'`. Bastion terminated, keys shredded.
+
+**DEPLOY OWE**: front-api + front-workers roll carries the fix (model layer
+lives in both). Until then the junk lines keep appearing; after the roll the
+narration stays and the orphan lines vanish. If a future leak shows a
+COMPLETE DSML block in text (tool calls visibly not executing, not just junk
+lines), that's the rarer lift-failure mode — the parser now executes those
+calls synthetically (`dsml_N` ids) instead of dropping them.
+
+## ORG-SWITCH LANDING FIXED + DEPLOYED (PR #326) — AuthKit mints NO workspace claim, so every org-picker login landed on the user's FIRST workspace; now lands on the authenticated org's workspace. Plus the LAST visible Dust logos swapped for Uday; SPA tarball awaits operator upload (added 2026-10-22)
+
+**The report**: ashish@ could not switch between workspaces (shown live) —
+clicking an org item in the picker (avanish.upadhyay / ashish, the
+WorkOS-org-backed workspaces) ran the full AuthKit round trip and landed
+BACK on the same/first workspace. This is the SECOND workspace-switch bug
+in two days; the bhatt@ one (2026-10-21) was missing-membership data, this
+one is a real code bug and affects EVERY user's org-item switches.
+
+**Root cause (live-proven with a throwaway WorkOS user)**: created a
+verified user via POST /user_management/users (password at create time —
+this old @workos-inc SDK has no set-password; password SET endpoints 404
+on this API version), added an org membership, completed the
+password-grant auth (grant_type=password → organization_selection_required
+→ urn:workos:oauth:grant-type:organization-selection with the pending
+token) and DECODED the resulting AuthKit access token: claims are ONLY
+iss/sub/sid/jti/auth_time/client_id/org_id/role(s)/permissions — **NO
+`https://dust.tt/workspaceId`**. The callback therefore sets
+`sessionCookie.workspaceId = undefined`, and performLogin's final landing
+(`targetWorkspace?.sId ?? u.workspaces[0].sId`) fell back to the user's
+FIRST workspace for every org-scoped login — ashish (ws1+ws2+ws5) could
+never land on "ashish"; only switches to ws1 worked, and only by accident
+of `fetchByModelIds`' unordered findAll (id order → ws1 first for
+everyone). "Switching to the first workspace works" is the signature of
+this bug; any OTHER workspace via an org item bounces.
+
+**The fix (front/lib/api/login.ts, `pickPostLoginWorkspaceId` + test)**:
+landing priority = explicit target (JWT claim / SSO enterprise / invite +
+domain join) → the workspace whose `workOSOrganizationId` matches the
+session's organizationId → the old first-workspace fallback. Plain logins
+and non-org users unchanged. **Deployed**: PR #326 (also carries the
+branding commit) → CI green → merge 674cdec → build-aws resolved exactly
+front-api+front-workers → deploy_gate deploy front-api front-workers →
+gate 3/3 → roll → stable → post-deploy → running digests == ECR latest
+(front-api 3340ee3d, front-workers 23a2db9b — match containers BY NAME;
+the `[0]` digest is the firelens log_router sidecar, the same trap as the
+#249 audit) → healthz 200 → 0 alarms → org-scoped login route 307s to
+AuthKit. **ashish should click-test now; no re-login needed.**
+
+**Uday branding (same PR)**: the favicon/AppIcon whitelabel (2d996ca)
+missed sparkle's INLINE logo components — 17 render sites still drew the
+Dust logo on verify/join/invite-choose/no-workspace/trial/checkout/
+login-error/maintenance/email-validation pages, the share header, the
+email-verification flow and the profile onboarding dialog.
+`front/components/UdayBrand.tsx` (UdayLogo/UdayLogoSquare → img of the
+repo's Uday_LogoSquare.svg, the same asset the email layout, notifications
+and PDF footer already use; object-contain keeps every site's sizing — no
+wide Uday wordmark asset exists). Text was ALREADY clean: PRODUCT_NAME="Uday"
+(front/lib/product.ts) is the central constant and quoted UI strings have
+zero remaining visible "Dust" (only code identifiers: DustError,
+isDustProvidedSkill, DustMcpServerSettings…). **SPA tarball BUILT and
+waiting for the operator**: `.scratch/UPLOAD-ME-uday-674cdec-FLAT.tar.gz`
+(94 MB, flat — extraction IS the deploy into public_html; includes the
+host-split .htaccess; bundle verified: uday.prossimatech.com baked, zero
+app.prossimatech refs, UdayBrand chunk present). Until the upload, the OLD
+bundle still serves — only the API-side fix is live.
+
+**Gotchas (new)**: deploy_gate.sh must run with the DEPLOY ROLE env (the
+ambient member identity gets ClusterNotFound — same assume-role dance as
+everything else). The gate died once mid-front-migrate on a transient
+"Could not connect to the endpoint URL" (host network blip) and left an
+orphan task warning — the task was already gone; re-running the gate from
+scratch is safe (all three migrate tasks are idempotent). vitest global
+setup wants FRONT_DATABASE_URI=postgres://test:test@127.0.0.1:5433/
+dust_front_test locally (dust_front does not exist; the shard DBs do).
+front tests import { describe, expect, it } from "vitest" explicitly (no
+globals in tsconfig). WorkOS probe recipe: createUser accepts `password`
++ `email_verified: true` directly; DELETE the user after (cascades its org
+memberships).
+
+## WORKSPACE SWITCH FIX — "can't switch to avanish.upadhyay" was NOT a bug in the switcher: the user (bhatt@) had no membership in either layer; added server-side via Dust memberships row + WorkOS org membership + cache clears (fixed live 2026-10-21)
+
+**The report**: under the profile button, one user could not switch to the
+`avanish.upadhyay` workspace. **Root cause (data, not code)**: workspace
+switching is not a global operation — the picker
+(`front/components/WorkspacePicker.tsx`, fed by GET /api/user →
+`getUserWithWorkspaces`) renders ONLY (a) the user's WorkOS organization
+memberships as org-login items (`/api/workos/login?organizationId=…`) and
+(b) Dust workspaces with an ACTIVE `memberships` row as direct items
+(`/w/[wId]/`), minus those already covered by an org item (matched by the
+WorkOS org's `externalId` == workspace sId). bhatt@prossimatech.com had
+NEITHER a Dust membership in ws1 (sId `txF19TxDsq`) nor a WorkOS membership
+in org_01M0SBWEAFFZ4NPYN92EA6RJ05 (externalId `txF19TxDsq`) — the workspace
+never appeared in their picker, and direct URL access 401'd
+("Only users of the workspace…"). They were only ever invited to the `ashish`
+workspace (membership_invitations #10). Everyone else had a working path:
+user 1+2 via the org-login item (its redirect lands on `u.workspaces[0]`
+when the `https://dust.tt/workspaceId` JWT claim is absent — ws1 is id 1 so
+`fetchByModelIds`' unordered findAll returns it first, which makes those
+switches work by accident), user 3 (gmail, no WorkOS orgs at all) via the
+direct item.
+
+**The fix (all four legs of the app's own `createAndTrackMembership` path,
+executed server-side since /api/w/* is session-authed only)**: (1) INSERT
+into `memberships` (user 4, workspace 1, role `user`, origin `invited`,
+seatType `none`, creditState `on_pool`, firstUsedAt/createdAt/updatedAt
+NOW) — guarded by NOT EXISTS on an active row; (2) WorkOS
+POST /user_management/organization_memberships — snake_case body
+(`user_id`/`organization_id`/`role_slug`; camelCase 400s with a misleading
+"must be a non-empty string"), roleSlug `member` (AuthKit roles here are
+admin/member only — the app's own `updateWorkOSMembershipRole` passes the
+Dust role verbatim, so a Dust `user` role would 400 and be swallowed by its
+try/catch; `member` is also why the org does NOT show as an org item —
+`findWorkOSOrganizationsForUserId` filters to admin/manager/builder/user —
+and the workspace correctly surfaces as a DIRECT item instead);
+(3) redis cache clears on `prossima-prod-redis-cache` (TLS+AUTH): the WorkOS
+orgs cache key `cacheWithRedis-findWorkOSOrganizationsForUserIdUncached-
+workos-orgs-<workOSUserId>` (TTL 1h) and the seats key; the role cache
+(`cacheWithRedis-_getActiveRoleForUserInWorkspaceUncached-role:user:4:
+workspace:1`) never existed because `cacheNullValues: false` means "none"
+roles are never cached; (4) the `launchIndexUserSearchWorkflow` equivalent
+fired via Temporal so bhatt appears in ws1 user search. Verified: DB row
+active, WorkOS membership `om_01M5EWZGPDKV6M0TZ8CE1KZ9A4` active, picker
+simulation shows `ashish` (org) + `avanish.upadhyay` (direct), PRO_PLAN_120
+subscription active. To promote/revoke: the Members UI works normally now.
+
+**Gotchas (new)**: TS `defineSignal` workflows require the signal BEFORE the
+first activation — plain start exits immediately (the loop body is
+`while(signaled)`), and temporalio python 1.18.2 (the bastion pip pin for
+py3.9) has neither `Client.signal_with_start` nor the StartWorkflowExecution
+`signals`/`signal_inputs` proto fields → start, then signal immediately by
+run_id (the TS worker applies buffered signals at `setHandler`, so a signal
+event in history before the first workflow task fires it — verified: event 3
+SIGNALED precedes event 4 TASK_STARTED). The temporal payload metadata value
+is the LITERAL encoding string (`b"json/plain"`), NOT base64-of-it — passing
+the base64 fails the workflow task with `Unknown encoding:
+anNvbl9wbGFpbg==`. Bastion SSM: STS assume-role THROTTLES on rapid
+re-assumes even with unique session names (~45s cooldown) — cache the creds
+file and reuse; `aws ssm send-command` is unusable on this awscli build
+("badly formed help string") — botocore-direct works (`.scratch/ws-switch/
+ssm_run.py`). The redis AUTH token lives ONLY in TF state + the front
+secret's `REDIS_CACHE_URI` (`rediss://default:<48-char-token>@…` — split on
+the LAST colon; `.env.aws-prod-redis.local`'s TF_VAR is stale). Elasticache
+describe-replication-groups NodeGroups[].NodeGroupMembers[].PrimaryEndpoint
+needs the FULL path (`--query 'ReplicationGroups[0].NodeGroups[0].
+NodeGroupMembers[0].PrimaryEndpoint'` returned null once via a typo'd path —
+describe-cache-clusters --show-cache-node-info is the reliable shape).
+
+## PHASE F GAP ANALYSIS + RE-CUT EXECUTED — every Phase F ticket audited vs live infra and rewritten; #32 CLOSED on evidence; GO/NO-GO gate contradiction resolved (added 2026-10-14)
+
+**The ask**: "tell me what is the update" on GCS→AWS → Phase E is COMPLETE (E6 closed
+2026-10-01: egress-proxy GCS→S3 port + 7th service behind the AWS NLB
+`sandbox-egress.prossimatech.com`, PR #295, battery ALL GREEN incl. a real-sandbox
+fetch through nftables→dsbx→TLS→NLB→S3-policy; then the FLIP — `EGRESS_PROXY_HOST` set
++ `DISABLE_SANDBOX_TOOLS` removed, sandbox subsystem LIVE). Then "go ahead" on the
+offered Phase F gap analysis + re-cut. Full record: `.scratch/phase-f-gap/analysis.md`.
+
+**Method**: Explore-agent TF inventory (infra/ + .github/workflows) + live AWS audit
+(ProssimaWorkspacesAdminRole, ap-southeast-2 + us-east-1) + ticket/epic state.
+
+**Findings (the load-bearing ones):**
+DONE OUT-OF-BAND (was F-scope): CloudTrail org trail live (KMS deliberately removed —
+cloudtrail.tf:20 residual decision); cost alarms (gross $1,200, credits excluded,
+trip-tested #313); Qdrant backups; S3 versioning 15/18; Datadog agent sidecars + DBM +
+firelens logs; migration pre-deploy gate (deploy_gate.sh); zero-downtime rolling
+deploys across 12 services; sandbox verification gate lines (E-batteries).
+REMAINS: WAF (0 ACLs), GuardDuty (0 detectors), Security Hub (not subscribed) → #27;
+automatic rollback (0 CodeDeploy apps; manual rollback only) → #28, re-cut as a
+DECISION: ECS circuit-breaker (recommended, one TF block/service) vs full CodeDeploy
+B/G; APM verify (blocked on operator DD access — shares #311), RDS PITR test-restore
+(7d retention, PITR on, NO replica — both DBs single-AZ per #272), CRR (no DR region
+exists — decision, not a build), Service/Owner tags → #29.
+PREMISES DEAD: #31 "DNS flip from GCP to AWS" — production already runs entirely on
+AWS (api=ALB healthz ok, SPA at uday on Hostinger since Sep-20, DNS on Hostinger NS,
+Route53 app-zone DORMANT) → re-cut to 4 legs (DNS end-state decision / GCP audit+
+decommission — needs gcloud auth, none on this host / sole-stack smoke+load+soak —
+#191 gates the Claude smoke leg / amended gate sign-off); #32 SPA-on-Cloudflare —
+wrangler never deployed, SPA is Hostinger static hosting reaching the ALB → CLOSED on
+live evidence (uday 200 + api healthz ok re-probed today).
+GATE CONTRADICTION RESOLVED: epic #1 GO/NO-GO said "RDS Multi-AZ+PITR" while wave 3
+deliberately went single-AZ — gate amended (PITR verified restorable; Multi-AZ
+accepted per #272; CRR → decision; satisfied lines marked).
+
+**Actions**: #27–#30 bodies appended with the audit + updated DoD; #31 retitled +
+4-leg re-cut; #32 closed with evidence comment; epic #1 Phase F section annotated,
+#26 close-annotation added, gate + parallelizable-now lines fixed. NOTHING implemented
+— this was analysis + tracker surgery only. Recommended order recorded in analysis.md:
+#27 → (#30 parallel) → #28 decision → #29 (test-restore+tags; APM gated) → #31 LAST.
+
+**Gotchas**: Bash-tool cwd PERSISTS across calls (the documented class — the epic push
+died on a relative path after an earlier `cd` into the scratch dir; use absolute
+paths). Live metric alarms count 19 ≠ TF resource count 9 (for_each fan-out — count
+ALARMS, not resources, when auditing). gcloud on this host has NO active account —
+the #31 GCP audit leg is operator-gated.
+
 ## AVADHRAIL WORKSPACE: DOC-COLLECTOR AGENT LIVE + SCHEDULED SWEEP ARMED — the "Collect documents" leg of the tender workflow (agent v1 id 79 `epBKD2Hu47`, trigger id 1 `trg_Q8Ac4uf35L`, Temporal schedule armed + e2e-verified live 2026-10-12)
 
 **The ask**: set up the Avadhrail workspace per the tender-workflow diagram; start
@@ -110,6 +406,258 @@ deleted (delete via UI if unwanted). To re-enable: flip the row back to
 'enabled' + re-create the schedule (arm_schedule.py arm — the exact action
 shape that works is recorded there), or toggle the trigger in the builder UI
 and let the app reconcile.
+
+**JOB D — FIT CHECK added (doc-collector v2, 2026-10-13 later)**: the user
+defined "technical + commercial fit" as checking whether all mandatory
+documents are collected, and asked whether it belongs in this agent or a new
+one. Decision: SAME agent — the `agent_memories` table is keyed by
+(workspaceId, agentConfigurationId, userId), so a second agent CANNOT see the
+collection ledger; the fit check is a pure read-out of it. Splitting would only
+be right if fit grows into analysis (eligibility/commercial evaluation) — the
+workspace's existing pricing-analyst/bid-desk agents are the natural home for
+that leg. Implemented via the make_v2.py swap (v1→v2 row id 80, same sId
+epBKD2Hu47, 7 actions copied, PURPOSE line now "completeness gate"): JOB D
+groups ledger lines by tender, emits the compliance table (COLLECTED /
+REQUESTED-awaiting / MISSING per doc, fuzzy name match with ask-when-unsure)
++ a verdict line + one next action per missing doc; never sends without the
+user's explicit go. The mandatory-doc list is a clearly-labeled PLACEHOLDER
+(8 generic tender docs) embedded in instructions — real list replaces it via
+another swap, or moves to a space-20 folder later (requestedSpaceIds [20]
+already lets the agent read it; nothing in the space reads from today).
+**Verified live WITHOUT re-arming anything**: one-shot start_workflow of
+agentTriggerWorkflow (direct start, correct single-dict arg — no schedule
+created) with the trigger row temporarily enabled + customPrompt swapped to a
+fit-check drill, then restored to status='disabled' + the sweep prompt in the
+same script's finally (fire_fit_test.py). Result: conversation 151 DKu2Dd02mr,
+message 231 succeeded in ~13s — output was the exact contract: compliance
+table with all 8 placeholder docs MISSING, verdict "0/8 collected, 0 awaiting,
+8 missing", next actions, "No emails sent". Sweep automation remains OFF.
+
+**JOB E — L1 PRICE DESK shipped (doc-collector v3, 2026-10-16)**: the third
+tender-workflow leg — email a company person asking for the L1 (bid) price of
+a tender's material, capture the price from the reply, store it in the pod.
+v2→v3 swap (row id 81, same sId, 7 actions, purpose now "bid-price desk"):
+E1 EXTRACT (chat context + ledger + a Gmail search for the tender number →
+tender/railway/item/qty/due date; ask the user when facts are missing, never
+guess), E2 SEND (subject "L1 price request — <tender> (<material>)", extracted
+table in the body, explicit reply-with-rate ask, optional NIT attachment via
+attachmentFilePath; ledger `PRC L1 ... status=OPEN`), E3 CAPTURE (JOB B now
+treats OPEN PRC lines like doc requests: extract value/basis/currency/validity
+from the reply or its attachment, ack, mark read, ledger FILLED + `PRICE ...`
+line), E4 STORE TO POD: `pod/l1-prices.csv` (header: tender,material,quantity,
+due_date,l1_price,currency,basis,quoted_by,received_on,notes) — appended
+in-run via the AMBIENT files tools (`files` server is auto_hidden_builder; no
+action rows). **Pod-file mechanics (load-bearing)**: `pod/...` file paths only
+work from a POD conversation (isPodConversation → space kind `project`), so the
+trigger row moved to spaceId=24 ("Tender Management", kind=project) — fires
+now land in that pod and CAN write the pod store (was NULL → runs landed in
+the operator's private conversations where pod writes are refused). The
+Avadhrail Tender Operations space (20) is kind `regular` → cannot host pod
+files; a `regular` space's managed folder ("Tenders", data_source 12) has NO
+agent write path either. Google Sheets (full write tools, platform_actions
+capable) was evaluated and SHELVED: zero views exist for its internal server
+in ws1 → would need enable_email-style activation + an operator consent
+(new google oauth scope) + the Sheets API enabled on GCP project 1008992785046.
+**Verified live**: one-shot start_workflow (no schedule) with a NO-EMAIL
+self-check drill prompt → conversation 152 62Ph31dP2N in the Tender Management
+pod, message 232 succeeded in ~33s: detected the pod, created
+pod-vlt_KA5YQhHFwW/l1-prices.csv with the exact header (agent resolved the
+scoped path form itself), reported zero OPEN price requests, confirmed no
+email sent. Trigger restored disabled + sweep prompt. NOTE: the interim
+"created" status on a fresh fire is NORMAL (mid-flight poll at +5s; completed
+by +33s) — the incident class is created-FOREVER, not created-briefly.
+
+**STAGE 4 — COMPARATIVE-ANALYST AGENT + GOOGLE SHEETS ACTIVATED (added
+2026-10-16, later)**: the "track outcomes" leg — after a bid opening the team
+receives a comparative statement (vendors, L1/L2/L3 prices); the new agent
+structures it, enriches each vendor with their IREPS approval status
+(developmental/approved + units), keeps the team DB in GOOGLE SHEETS, and
+tracks who was awarded via the IREPS PO search. Built in one session:
+(1) **google_sheets ACTIVATED** (enable_sheets.py — enable_email pattern):
+views 274 (system/vault 1) + 275 (global/vault 2), platform_actions, scope
+"spreadsheets + drive.readonly" (metadata-exact; server sId ims_ARsg16H979,
+repo-computed). Sheets USES platform_actions → one workspace connection will
+cover every conversation. (2) **Agent `comparative-analyst`** v1 (id 82, sId
+KUTpELKsnr, visible, requestedSpaceIds [20]): 12 actions — 5 web_session on
+view 134 + 7 sheets on view 275 (list/get/create_spreadsheet, add_worksheet,
+update_cells, append_data). Contract: DB schema fixed in instructions (spreadsheet
+"IREPS Comparative Analysis", worksheets "Comparatives" 13 cols + "Awards"
+9 cols, never duplicate a (tender_no, vendor) row), JOB A ingest comparative
+(extract verbatim, WAIT for user confirmation before lookups/writes), JOB B
+vendor status on IREPS UVM (login via the human relay only), JOB C award/PO
+tracking on anonymSearchPO.do (fill from the doc, update Awards). No email
+tools at all (limits say so explicitly). (3) **Drilled live WITHOUT a
+schedule** (drill_analyst.py: temp trigger row + tsx-computed trg sId +
+one-shot start_workflow + DELETE temp trigger — no litter): conversation 153,
+message 233 succeeded ~2.5min. Verdict: extraction OK (3 vendor rows, ranks,
+prices); IREPS session "none" (expected); **the anonymSearchPO.do URL currently
+LANDS ON AN AUTH SCREEN (mobile/captcha/OTP) — anonymous PO search did NOT
+work through the sidecar**, so award tracking needs the same one-time IREPS
+login as vendor lookups (agent handled it per contract: reported + stopped);
+sheets error path EXACT ("MCP server ims_ARsg16H979 requires your admin(s) to
+set up the workspace connection on Uday") — reported verbatim with the remedy.
+**Operator steps owed (one-time, same as Gmail's enablement): connect Google
+Sheets in the UI (Uday → Company Data → Tools → Google Sheets → Connect; the
+consent adds the sheets scope) AND enable the Google Sheets API on GCP project
+1008992785046 — without the latter every call 403s (the Gmail precedent).**
+Then: first run creates the spreadsheet; later price-analyst legs can read it.
+
+**analyst v2 — EXACT UVM URL + TWO-PHASE ORDER ENCODED (2026-10-19,
+later)**: the operator supplied the real UVM link and re-clarified the flow
+(comparative doc arrives → UVM vendor directory lookups → comparative part
+DONE; PO search ONLY after award, form data from the ORIGINAL doc). v1→v2
+swap (row id 102, 12 actions): JOB B now carries the exact URL
+(ireps.gov.in/epsn/cvap/admintab/vndrDirectoryAnon.do?activity=displayFirst
+&approvAgencyCode=-2), PHASE 1/PHASE 2 ordering language (UVM always first;
+PO search only after award), guestLogin.do named as the login page, and the
+FORM-DATA RULE (fill from the user's documents; ask only for gaps — today
+ask, later doc-driven). JOB C step 1 updated to the same rule. Post-checks
+DB-verified (vndrDirectoryAnon + PHASE markers in live instructions). A
+behavioral re-drill was attempted but the fresh bastion's SSM registration
+went stale (InvalidInstanceId) and the drill's own cleanup deleted the temp
+trigger before the workflow's first activity ran → workflow failed with
+trigger-not-found; the deterministic DB checks stand. LESSON for drills:
+delete the temp trigger only AFTER the conversation exists, not on a timer.
+**SHEETS CONNECTED + THE VIEW-FLIP AGAIN + A HUNG INIT RUN (2026-10-20,
+later)**: the operator completed the Connect flow after adding BOTH redirect
+URIs to the OAuth client (google_drive/finalize was the one Google actually
+received; gmail/finalize added too — harmless). Workspace connection
+con_Q8Ac4If5X3 created 07:28Z — AND THE UI FLIPPED VIEWS 274/275 TO
+personal_actions AGAIN (same as Gmail's enablement; flip_usecase UPDATE
+applied + verified back to platform_actions). THE LESSON STANDS: every UI
+connect of these google servers flips the views — check + flip back after
+EVERY connect. Then a DB-init drill (temp trigger → create the 'IREPS
+Comparative Analysis' spreadsheet) PARTIALLY RAN: list_spreadsheets
+SUCCEEDED (workspace connection + token + egress all work), then
+create_spreadsheet HUNG — no result for 11+ min, message stuck 'created',
+isRunningAgentLoop=t (a transport-level hang on the POST, not a 403 — list
+hit the same endpoints fine). NOT resolved by end of session. Recovery:
+Dust's loop timeout will error the run; then simply re-ask in chat — the
+agent's find-or-create contract handles a half-created sheet. If it hangs
+AGAIN at creation: double-check the Sheets API enable is on project
+1008992785046 specifically. INFRA NOTE: SSM RunCommand went
+InvalidInstanceId on TWO consecutive fresh AL2023 bastions (agent Online +
+tunnel-less; IsLatestVersion=False persisting) while StartSession
+port-forwarding kept working on the first — when this happens, port-forward
+probes still verify DB state; Temporal gRPC inspection needs the ECS
+throwaway-def route instead.
+
+**IREPS LOGIN LIVE (2026-10-20)**: operator-provided mobile → /login/start
+(auto-solve) → awaiting_otp → operator's OTP via **POST /login/otp**
+(the sidecar route is /login/otp — NOT /login/submit_otp; the Dust tool name
+differs from the route: {"site","otp"} body, 4-6 digits) → state=logged_in
+06:58Z. Session serves UVM + PO lookups until sidecar TTL. Note: the UI
+Google-Sheets Connect click was STILL MISSING as of then (no
+ims_ARsg16H979 connection row despite "done" — API enable ≠ Connect).
+Also: one EXECUTE attempt died mid-tunnel (SSL eof) — transaction atomicity
+meant the retry applied cleanly; and a REUSED bastion from an unknown
+earlier session was unhealthy — terminate-and-relaunch beats reuse.
+
+**SHEETS WRITE SCOPE BUG ROOT-CAUSED + UVM AUTH-GATE FINDING (2026-10-20,
+evening)**: the operator connected Sheets (after registering BOTH redirect
+URIs — google_drive/finalize was the one Google received; the /login/otp
+route accepted the OTP) — create still denied while list worked. ROOT CAUSE
+code-verified: the connect rides google_drive's provider, whose start()
+FALLS BACK to read-only defaults (drive.metadata.readonly + drive.readonly +
+drive.labels.readonly) when extraConfig.scope is absent; the sheets scope
+(spreadsheets + drive.readonly) declared on the server never reaches it.
+gmail never hits this because its provider REQUIRES extraConfig.scope.
+Full fix spec: .scratch/doc-collector/SCOPE_FIX_PLAN.md (preferred fix:
+internal-server connect flow always passes the view's oauthScope; needs
+front-api/workers + SPA deploy + operator re-connect + view flip-back).
+Manual-sheet workaround does NOT work (token lacks write scope globally).
+Workaround in the meantime: stage-4 IREPS lookups run in chat; sheets
+persistence waits for the fix. ALSO: the UVM page (vndrDirectoryAnon.do)
+sits behind IREPS's mobile+OTP "Authenticate Yourself" gate — the morning
+guest login was already expired when probed ~4h later; guest sessions are
+SHORT and OTP budget ≈2 sends/day/mobile, so vendor lookups need a fresh
+login relay per working session. The /fetch relay DOES hydrate the ireps
+session on ireps.gov.in URLs (sessionUsed=true) — the gate is IREPS-side.
+
+**Gotchas (new):** agent_step_contents.value shape: the TEXT of a text block
+is `value->'value'`, not `value->>'text'` (the column holds
+{type, value, metadata} — read with value->>'value'); message status "created"
+on a +5s poll is normal (completed by +33s here). SSM send_command with an
+`ENV=x python3 - <<EOF` line can report Failed on a pip warning while the
+workflow DID start — always verify by DB poll, not the command exit.
+
+**JOB F — EMD TRACKER shipped (doc-collector v4, 2026-10-16 later)**: the
+"pay bid deposit" leg, scoped by the operator to confirmation + tracking +
+reminder (the payment itself stays human). v3→v4 swap (row id 83, same sId,
+7 actions): F1 REGISTER (interactive; EMD amount/form/deadline/chase-person —
+pulled from the NIT via Gmail search when unknown, confirmed with the user;
+ledger `EMD <tender> | amt | form | due | chase | status=OPEN`; optional ONE
+confirmation-request email to the responsible person), F2 CONFIRM (JOB B
+treats OPEN EMD lines as collectible — reply on thread OR a receipt email from
+IREPS/the bank matched by tender number; `status=PAID <date> | ref | via`,
+user's chat word closes via=user), F3 REMIND (deadline-aware: OPEN EMD due
+within 3 days → ONE friendly reminder to the chase address, ≤1 per 7 days;
+AFTER the deadline passes unpaid it STOPS emailing and reports loudly — a
+missed EMD is a human decision), F4 STORE (pod/emd-tracker.csv, one row per
+tender, update-not-duplicate; JOB D adds an "EMD payment" row to the
+compliance table when OPEN EMD lines exist). JOB C now covers document, L1
+price, AND EMD lines; hard limits now five email kinds. **Drilled live**
+(one-shot fire_fit_test.py pattern): conversation 154 DSNuzlLxyK, message 234
+succeeded in ~46s — no OPEN lines (correct), created
+pod-vlt_KA5YQhHFwW/emd-tracker.csv with the exact header, stated the F3
+reminder rule verbatim, confirmed no email; it also surfaced the operator's
+real tenders-tracker.csv in the pod (DRM-ADI-178-2025-26, EMD ₹225,000,
+REQUIRED) as future seed data. Trigger restored disabled + sweep prompt.
+NOTE (make_v4.py gotcha): the post-check counted version=3 (stale literal) →
+false POST-CHECKS FAILED; verify via direct query (v4 active + JOB F
+confirmed) — check literals must be bumped per version.
+
+**CHECKLIST-DRIVEN FIT CHECK (v5) + THE MEMORY P1 (v6) + scout same fix
+(2026-10-17)**: (1) The operator defined the mandatory-doc list as PER-TENDER,
+arriving via a document (every tender has its own minimum checklist) → v4→v5
+swap (row id 86): JOB D rewritten — NO default list, never invent one; the
+checklist comes from a dropped document OR the NIT email (get_attachment),
+D1 extract VERBATIM + record `CHK <tender> | <n> | <item>` ledger lines
+(idempotent, corrigendum→ask), D2 compliance table (COLLECTED/REQUESTED/
+MISSING, fuzzy match + ask-when-unsure), D3 verdict + chase offer, D4
+pod/doc-compliance.csv snapshot. Drilled live (conv 157, msg 238): 6 items
+extracted with conditions preserved, table + verdict correct, pod snapshot
+created. (2) **P1 FOUND BY VERIFICATION: agent_memories was EMPTY
+workspace-wide — the memory tools were NEVER ATTACHED in any run.** The fork
+assembles ambient tools from ALWAYS_PREFETCHED_MCP_SERVERS
+(front/lib/api/assistant/jit_actions.ts: ask_user_question, common_utilities,
+files, schedules_management, skill_management) — agent_memory is NOT on it,
+so every "recorded to ledger" since the first doc-collector build (and
+ireps-scout v6's fetched-tenders dedupe!) was model NARRATION with no tool
+behind it; agent_step_contents showed zero memory tool calls. The pod-file
+stores (files__create) were the only real durable state. The retrieval outputs
+("ledger is empty") were consistent-with-instructions LLM behavior, which is
+why drills passed. **FIX without deploy (v5→v6, row id 88): attach the memory
+tools as EXPLICIT action rows on the PRE-EXISTING agent_memory global view**
+(id 8, vault 2, ims_oDldr7x6UM repo-computed — views 7/8 existed since
+provisioning; views were never the gate): retrieve, record_entries,
+edit_entries, erase_entries. Re-drilled: tool calls now show
+retrieve__retrieve + record_entries__record_entries, and agent_memories holds
+the 6 CHK rows for DEMO-2026/003. **Same fix applied to ireps-scout** (v6→v7,
+row id 89; 8 base actions + 4 memory). NOTE the platform's 16K-char memory
+limit per (user, agent) — fine for line ledgers, compact when large.
+**Gotchas**: probe mappings by eyeballing multi-sId IN-lists were WRONG twice
+(collation guessing) — always query the exact sId alone; three consecutive
+false POST-CHECKS FAILED came from stale literals in generated scripts
+(version=N, renamed check keys, action counts) — the tx had committed every
+time; verify with a direct query, and generate scripts with asserted replaces.
+
+**v7 — FLOW REORDERED + BID-STATUS LOOP (2026-10-19)**: the operator reordered
+the process: (1) FIT CHECK FIRST — the fit document should already be
+provided; if it has not arrived, the recipient is reminded by REPLYING ON THE
+EXISTING THREAD ONLY (new FITDOC ledger lines; at most one nudge per 24h;
+never a new email). (2) Document collection after, from the user-provided
+checklist document (v5 contract, ordering now explicit in PURPOSE). (3) NEW
+JOB G — bid-status follow-up: once collection is complete, ask "has the bid
+been submitted?" on ONE thread per tender, at most once per 24h, stopping
+ONLY on a confirming reply (loose match, ask-when-unsure) or the user's word;
+blocker replies are relayed and the line stays OPEN with a NOTE (BID ledger
+lines). Hard limits now SIX email kinds. v6→v7 swap (row id 96, 11 actions:
+7 gmail + 4 memory). Drilled live (conv 166, msg 247, ~19s): memory tools
+called, BID + FITDOC lines persisted in agent_memories, rules restated
+verbatim (24h cadence / one thread / stop-only-on-reply), no email sent.
+Trigger restored disabled. NOTE: JOB G repeats fire on sweeps — with the
+sweep OFF the user triggers them via "check for replies"/"check reminders".
 
 **Operator follow-ups (optional)**: test once in chat ("ask ravi@x for the GST
 certificate") — the ledger seeds from the first real request; sweeps
