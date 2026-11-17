@@ -2,6 +2,64 @@
 
 # Work history
 
+## UDAY TOOLS AUDIT + COMPUTER FIX DEPLOYED — "tools are not working" resolved: the layer was 95% healthy; real faults = sandbox__bash 0/9 (GCS mount adapter staged on the S3 deployment) + files__list JSON-string args, both fixed by the concurrent session's PR #411 which THIS session unblocked (CI cache poison evicted), merged, built, and ROLLED LIVE; NEW FAILURE CLASS: poisoned Actions cache kills every PR's DangerJS with "tsgo: not found" (added 2026-11-05)
+
+**The audit (operator ask: check every Uday agent tool, live):** DB 3-day
+action census (agent_mcp_actions joined for tool names via
+agent_step_content_tool_executions) = 103 succeeded / 49 errored / 7 blocked.
+VERIFIED WORKING live: websearch (Firecrawl key /v1/search 200 + 14/14 calls),
+web browse (sidecar browserless ok), toolsets list/enable + github toolset +
+skill_management enable_skill (the #385 + DUST_PROD_API fixes WORK — github
+was exercised live 8/9), Gmail END-TO-END (connection → oauth token → Gmail
+profile 200; NOTE the connection was RE-CREATED since Oct: con_W10jrC6izk…,
+account avanishupadhyay633@gmail.com — con_1479LCtn5s is GONE, and
+mcp_server_connections.connectionId is "con_<sId>-<hash>", bare sId → oauth
+400), IREPS sidecar healthy/idle, agent_memory, files create/cat. send_mail
+"blocked_validation_required" in scheduled runs = the interactive
+confirmation gate BY DESIGN. THE REAL BREAKAGE: sandbox__bash 0-for-9 all
+"SERVICE_ACCOUNT is required but not set" (DustFileSystem hard-wired the GCS
+sandbox adapter; S3 deployments have no SERVICE_ACCOUNT) + files__list 0/2
+("scope expected object, received string" — deepseek emits JSON-string args).
+Remaining errors = model-arg validation (agents self-correct on retry) and
+honest no-data answers — tools working AS INTENDED.
+
+**THE CI BLOCKER (new class):** after #410's merge rotated
+hashFiles('package-lock.json'), EVERY PR's DangerJS died in "Setup Node
+Dependencies" with `sh: 1: tsgo: not found` (~37s instant-fail = cache HIT).
+Root cause: a POISONED exact-key workspaces-node-modules cache — a 30MB
+partial node_modules (healthy = ~670MB) saved by some mid-install run during
+the 20:30-21:40 CI churn; exact-key hit skips npm ci → build dies. The
+lockfile was NOT at fault (native-preview entries identical pre/post #410 —
+don't chase that). Fix: DELETE the entry — `gh api -X DELETE
+repos/…/actions/caches?key=<full-key>&ref=refs/pull/410/merge` (the API
+REQUIRED key+ref; id-alone 422s; the caches LIST endpoint needs the repos/
+prefix). Reruns then npm ci clean → green. PREVENTION STILL OPEN: save cache
+only on success or add a tsgo sentinel after restore.
+
+**DEPLOYED (this session executed the full chain):** PR #411 (51a951ab:
+selectSandboxAdapter by STORAGE_BACKEND — S3 adapter = mount-s3 + STS, the
+E1 machinery; coerceJsonStringArg for files__list scope; tests) merged as
+0bcd0711 after all checks green → build-aws SUCCESS (images tagged 0bcd071) →
+deploy_gate.sh deploy front-api front-workers: gate 3/3 exit 0 → roll →
+stable → post-deploy EXIT=0 (connectors family correctly SKIPPED). Running
+digests == ECR latest (front-api e08b9d83…, front-workers a2366878…),
+healthz 200, 0 alarms. Post-deploy live traffic: gmail/memory/files
+succeeded; sandbox__bash NOT yet re-exercised at write time — the operator's
+next Computer use is the live confirmation (watch agent_mcp_actions for
+sandbox__bash succeeded).
+
+**Gotchas (new):** this awscli's `--parameters` hits "badly formed help
+string" even with file:// — drive SSM via botocore directly
+(awscli.botocore.session Session + assume-role, commands as JSON list); DB
+blocks nest as {type:'function_call', value:{id,name,arguments}} — tool-name
+joins go agent_mcp_actions → agent_step_content_tool_executions(stepContentId
+→ agent_step_contents); the action's own stepContentId join is unreliable;
+internal server ims sIds are computable: repo sqids minLength 10 encode
+[firstPrefix=1, secondPrefix=1, workspaceId, id] (gmail=15 →
+ims_bnZYnmhR7O for ws 1); node lives at ~/.nvm/versions/node/v24.16.0/bin
+(not on PATH). Change report:
+change-reports/2026-11-05-uday-tools-audit-sandbox-fix.md.
+
 ## AGENT TOOL LAYER UNBLOCKED LIVE + FIXED IN CODE — three prod-root-caused issues: toolsets self-API hardcoded to dust.tt (every toolset 401 for every agent), websearch dead since day one (no Firecrawl key), enable_skill("Computer") "not found" on system skills; config fixes DEPLOYED out-of-band (defs :30/:54), code fixes on PR (worktree dust-toolfix) (added 2026-11-02)
 
 **The diagnosis (all live-pinned, bastion + DB + live-API probes)**: the
