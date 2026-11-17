@@ -125,7 +125,7 @@ export const AGENT_MEMORY_SERVER = {
     description: "User-scoped long-term memory tools for agents.",
     authorization: null,
     icon: "ActionLightbulbIcon",
-    documentationUrl: null,
+    documentationUrl: "https://uday.prossimatech.com/docs/tools/agent-memory",
   },
   tools: AGENT_MEMORY_TOOLS_METADATA,
 } as const satisfies ServerMetadata;

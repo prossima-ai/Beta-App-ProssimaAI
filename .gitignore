@@ -86,3 +86,4 @@ package-lock.json.backup
 # Terraform saved plans can embed sensitive values — never commit them
 # (PR #82 review: plan files are protect-and-delete artifacts)
 *.tfplan
+docs/dist/

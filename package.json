@@ -26,7 +26,9 @@
     "format:changed": "biome check --write --error-on-warnings --changed",
     "test:grit": "command -v grit >/dev/null 2>&1 || { echo 'Error: grit CLI not found. Install it with: brew install getgrit/tap/grit (or: curl -fsSL https://docs.grit.io/install | bash)'; exit 1; } && grit patterns test",
     "doctor": "npx react-doctor@latest --diff",
-    "doctor:full": "npx react-doctor@latest --diff false"
+    "doctor:full": "npx react-doctor@latest --diff false",
+    "docs:build": "node docs/build.mjs",
+    "docs:build:wip": "node docs/build.mjs --wip"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.1",

@@ -699,7 +699,7 @@ export function getGoogleDriveServerMetadata() {
         scope: GOOGLE_DRIVE_SCOPES,
       },
       icon: "DriveLogo",
-      documentationUrl: "https://uday.prossimatech.com/docs/google-drive",
+      documentationUrl: "https://uday.prossimatech.com/docs/tools/google-drive",
     },
     tools: ALL_TOOLS_METADATA,
   } as const satisfies ServerMetadata;

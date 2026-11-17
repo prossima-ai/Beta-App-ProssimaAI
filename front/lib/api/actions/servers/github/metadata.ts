@@ -607,7 +607,7 @@ export const GITHUB_SERVER = {
       supported_use_cases: ["platform_actions", "personal_actions"],
     },
     icon: "GithubLogo",
-    documentationUrl: null,
+    documentationUrl: "https://uday.prossimatech.com/docs/tools/github",
   },
   tools: GITHUB_TOOLS_METADATA,
 } as const satisfies ServerMetadata;

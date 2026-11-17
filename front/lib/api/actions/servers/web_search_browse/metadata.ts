@@ -52,7 +52,8 @@ export const WEB_SEARCH_BROWSE_SERVER = {
     description: WEB_SEARCH_BROWSE_ACTION_DESCRIPTION,
     authorization: null,
     icon: "ActionGlobeAltIcon" as const,
-    documentationUrl: null,
+    documentationUrl:
+      "https://uday.prossimatech.com/docs/tools/web-search-and-browse",
   },
   tools: WEB_SEARCH_BROWSE_TOOLS_METADATA,
 } as const satisfies ServerMetadata;

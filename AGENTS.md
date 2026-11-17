@@ -2,6 +2,146 @@
 
 # Work history
 
+## POD-URI SELF-HEAL + GITHUB UNCONNECTED GUARD — the screenshot's two failures (bare -32602 on fabricated dustPod uris; @me searches silently anonymous) root-caused live then fixed in PR #415 (open, CI green, pr-review ledger 3 fixed + 1 question) — worktree dust-toolhard (added 2026-11-05)
+
+**The diagnosis (byte-pinned in prod DB, conversation 283 / agentMessage 387):**
+(1) The model FABRICATED `dustPod.uri` — passed `pod://dust/w/avanish.upadhyay/...`
+(workspace NAME; the dot failed `\w+` in `POD_CONFIGURATION_URI_PATTERN`) → SDK
+`registerTool` zod validation -32602. Same pod one minute later SUCCEEDED with the
+real sId `txF19TxDsq` (row 2548) — the contract is unlearnable from context, and an
+earlier conversation even passed the pod id in BOTH slots (row 2464), which the
+regex PASSES and fails later. All 8 prod workspace sIds are clean alnum — the
+dotted segment is the MODEL's guess, not data. (2) GitHub toolset ENABLED (the
+#385 fix demonstrably works live) but never OAuth-CONNECTED — no
+`mcp_server_connections` row for github (`ims_Q8Ac4uf35L`, computed with
+`internalMCPServerNameToSId` and cross-checked against gmail/sheets matches) —
+so `authInfo` is unset and `createOctokit` ran ANONYMOUSLY: public searches +
+octocat reads "worked" while `user:@me`/`user:<guesses>`/`org:prossimatech`
+returned nothing. PR #330 (deep rebrand draft) fixes NEITHER (regex `(\w+)`
+untouched) and is unmergeable (imports `@uday-tt/client`, touches ZERO sdks/
+files, red tsgo) — full verdict in change-reports/2026-11-04-uday-pod-uri-
+github-me-deepcheck.md.
+
+**The fix (PR #415, branch ws-4/pod-uri-github-hardening):** pod uri segments
+widen to `[^/]+` (schema permissive, semantics strict — guessed segments reach
+`getPod`, which self-heals a mismatched workspace segment by resolving the pod
+id in the authenticated workspace under the unchanged `canRead` gate, logging
+the correction; unresolvable guesses return an error TEACHING the contract);
+the zod message is built from one exported `POD_URI_HINT` (input_schemas.ts) —
+that text is what the model sees in the -32602; all 13 dustPod parameter
+describes carry it (2 had NO description: retrieve_recent_documents,
+create_conversation) with a metadata tripwire test; `requireGithubConnection`
+decorator wraps every github tool via `buildTools(...).map(...)` — no token ⇒
+refuse with the connect instructions (`token: ""` credentialId-path also
+refused; fabricated non-empty token 401s loudly, never silent-anonymous).
+
+**Red-first:** 10 new tests; with the implementation stashed, 8 fail on main
+(2 pass-by-construction: round-trip + rejects). Final: focused 6-file suite
+90/90, neighbors 99/99, tsgo 0, biome clean, PR CI all green (4× tsgo,
+format-check, dangers, react-doctor). pr-review run: 4 gaps (body-counts,
+hint triplicated across files, getPod twin blocks + unbounded log field,
+self-heal-visibility question) — 1–3 fixed (03391c43: shared POD_URI_HINT,
+collapsed fall-through, truncate(200)), 4 open for product decision.
+
+**Gotchas:** the MCP SDK's -32602 serializes zod issue messages — a custom
+`.regex(pattern, message)` flows verbatim to the model (the screenshot's
+`"message":"Invalid"` was zod's default); GitHub GraphQL `AddCommentInput`
+NO LONGER accepts `inReplyTo` on issue comments ("argumentNotAccepted") —
+threaded replies are impossible, post anchored top-level comments instead
+(REST has no issue-comment reply either); `gh api -f` does NOT expand
+`@file` values — `-F` does; test workspaces are `faker.company.name()`
+(WITH spaces) so `[\w.-]+` segments fail them — `[^/]+` is the honest shape;
+prod evidence queries went through the SSM-bastion pattern
+(.scratch/deepcheck-330/db_check.py; bastion launched + TERMINATED).
+
+**Next:** operator: connect GitHub (personal → @me works; workspace → @me is
+the app bot), then verify in a fresh conversation; #330 stays draft pending
+the sdks/ rename + persisted-data dual-accept; deploy owed legs: #385 roll +
+this PR's merge → build-aws → roll; gap 4 (annotate self-healed responses)
+awaiting product call.
+
+## BRAND GUARD DEPLOYED — the "why is dust still referenced" screenshot root-caused to the MODEL-VISIBLE layer (help prompt carried <dust_platform_support_guidelines> tag; ~85 dust-* global agent names fed to the model via list_agents; "official documentation" instruction reaches only the upstream's public docs) — PR #412 merged + DEPLOYED (gate 3/3, roll, stable, healthz 200, 0 alarms); spec #405 + tickets #406-#409, tripwire authored RED-FIRST (added 2026-11-04)
+
+**The diagnosis (byte-pinned in repo):** the UI rebrand swept human-visible prose
+but not the layer only the model reads. The @help agent asked "how do I use
+agents in Slack workflow?" ran List agents, then searched *"Dust platform agents
+Slack workflow…"* and `""@dust +agentName" Slack workflow setup configuration"` —
+(1) `configurations/helper.ts` had `<dust_platform_support_guidelines>` (the
+895ba11d T02 sweep rebranded the BODY but not the tag identifier); (2)
+`global_agent_metadata.ts` + `configurations/dust/dust.ts` name ~85 global agents
+`dust-edge/dust-oai/dust-task/…` while their descriptions say "Same as Uday…" —
+`list_agents` (`mcp_server/tools/agents/list.ts`) hands `{id: sId, name,
+description}` to the model; (3) the help prompt's rule 1 says "search the web for
+the product's official documentation" — this platform publishes none, so the only
+findable docs are dust.tt's, re-anchoring the identity every time.
+
+**Shipped (PR #412, worktree dust-brandguard):** (1) help prompt de-branded +
+hardened in a new leaf module `configurations/helper_prompt.ts` (product naming
+"Uday, an AI workspace built by Prossima"; non-affiliation rule naming the
+competitor — the ONE sanctioned mention, allowlisted + drift-sync tested;
+search-fallback rule "third-party docs in results → say official docs
+unavailable, answer from platform knowledge"); tag renamed in BOTH instances
+(helper + dust.ts `supportSkillActivation`). (2) ALL dust-* agent NAMES →
+`uday-*` (~85, mention handles + catalog + list_agents output; descriptions +
+run_agent tool descriptions matched); GLOBAL_AGENTS_SID enum VALUES/sIds
+deliberately UNTOUCHED (mention history, pagination cursors,
+`isHiddenHelperSubAgentId` all key on sIds — opaque load-bearing identifiers,
+deep-rebrand debt). (3) Branding tripwire `branding_guard.ts` + 7-leg test:
+catalog name/description per sId, definition-tree kebab-token scan, lib-wide
+prompt-tag scan (`<…dust…>` shape can't false-positive on code identifiers),
+prompt-catalog template-literal scan (bare words in instructions — this leg
+IMMEDIATELY caught two `dust_agent_*` flag names embedded in dust.ts templates,
+now allowlisted), helper-template leg, allowlist drift-sync leg, unit tests.
+DB-free lane `vitest.branding.config.mjs` (cors precedent; NOT CI-wired — CI
+covers it via the main shards). Allowlist = data with stable ids + reasons:
+4 structural message-format tags (`<dust_system>` family — producers+parsers
+must move together), the sanctioned rule, 2 flag names.
+
+**Red-first evidence (#408):** fixes stashed → 97 catalog offenders / 3
+definition-tree files / 1 tag file; green after. Two-axis review round applied
+(135aa908): GEN4 `as` on import.meta → typeof guard over the @types/node-typed
+`dirname` (vitest shims it in node AND jsdom — verified: the URL-pathname
+fallback alone produced `/front/lib/lib` under jsdom); allowlist ids; patterns
+privatized; dedupe helper; the instructions-gap leg. All gates green: tsgo 0
+errors, biome clean, tripwire 7/7 BOTH suites, DB-backed global-agent suites
+16/16. Deployed via `deploy_gate.sh deploy front-api front-workers` exit 0
+(running digests b409c6cb/8fd5a91c pushed 18:20Z — post-merge), healthz 200,
+0 alarms. **Operator leg open on #409:** browser check — agents list shows
+`uday-*`; fresh @help product question answers as Uday without Dust-doc
+grounding.
+
+**Gotchas:** `npm ci` in a fresh worktree gets OOM-KILLED on the loaded 7.8GB
+box (dmesg-confirmed, twice, ~3GB RSS peak) — recover by symlinking the main
+checkout's node_modules (root + front/) after verifying vitest/tsgo/biome
+versions match between lockfiles; a partial REAL front/node_modules dir from
+the killed install shadows the symlink and makes `tsgo` "pass" as
+binary-not-found — ALWAYS re-verify with `--version` + explicit exit code
+(`TSGO_EXIT=$?` through a captured log; a `grep -c error | head` pipeline can
+mask both the binary absence and the errors). The lefthook pre-commit needs
+nvm's bin on PATH in the SAME shell as `git commit` (without it: hook exit 127,
+commit silently aborted). `/tmp` is cleaned mid-session on this box (twice in
+one run) — keep deploy logs + role-env in /home/dust/... NOT /tmp. PR front
+shards are `ci:full`-label-gated (#229 machinery, label can't re-trigger
+`opened/synchronize/reopened`-only workflows) — the merged-tree backstop runs
+the full suite on the main push; concurrent merges cancel in-progress runs and
+the TIP's run is the one that ships. Deploy identity: ECR repos are
+`dust/front-api`/`dust/front-workers` in account 372303522230 (tf.sh line 23's
+ProssimaWorkspacesAdminRole assumes fine; the 845186436243 in
+.env.aws-prod-d2.local is the STRIPE account, not AWS); verify the roll by
+digest PUSH TIME (post-merge), not by pinning the tip SHA — main moves under
+concurrent sessions. `ecr describe-images --query` JMESPath has no substring()
+and join() chokes on null tags — project through python3. Rename sweep order
+that worked: name literals first, then `Same as dust-` prose (metadata
+descriptions cross-reference siblings — the catalog leg catches misses), then
+tool-sId suffixes, then flags/comments; run `rg '\bdust-[a-z0-9-]+\b'` over the
+tree minus `avatar|run-agent|test` to prove zero residue.
+
+**Next:** operator browser check on #409 closes it + #405; deep-rebrand PR
+#330 (still DRAFT) picks up the enumerated debt: sIds/enum values, `<dust_system>`
+format tags (producers+parsers together), npm scopes `@dust-tt/*`, avatar
+assets + `/static/systemavatar/dust-*` URLs, `configurations/dust/` folder name,
+`dust_*` feature-flag registry names, MCP client handshake name `dust-mcp-client`.
+
 ## AGENT TOOL LAYER UNBLOCKED LIVE + FIXED IN CODE — three prod-root-caused issues: toolsets self-API hardcoded to dust.tt (every toolset 401 for every agent), websearch dead since day one (no Firecrawl key), enable_skill("Computer") "not found" on system skills; config fixes DEPLOYED out-of-band (defs :30/:54), code fixes on PR (worktree dust-toolfix) (added 2026-11-02)
 
 **The diagnosis (all live-pinned, bastion + DB + live-API probes)**: the
