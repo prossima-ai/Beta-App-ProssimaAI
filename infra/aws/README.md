@@ -1848,6 +1848,89 @@ aws ecs describe-task-definition --task-definition prossima-prod-front-api \
   --query 'taskDefinition.containerDefinitions[].secrets' | grep -c valueFrom
 ```
 
+### WhatsApp Cloud API keys (ticket #463)
+
+Six environment keys, each injected only into the service that reads it:
+
+| Key | Read by | Injected into | Source |
+|---|---|---|---|
+| `WHATSAPP_META_APP_ID`, `WHATSAPP_META_APP_SECRET`, `WHATSAPP_META_CONFIG_ID` | front — the in-product connect flow (`lib/whatsapp/connection_service.ts`) | the `front-api` task only (`d2_front_api_whatsapp_secrets`) | `.env.aws-prod-whatsapp.local` |
+| `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` | connectors — the webhook receiver (`api/webhooks/webhook_whatsapp_bot.ts`) | the `connectors` task only (`d2_connectors_whatsapp_secrets`) | the same file |
+| `WHATSAPP_MONTHLY_SEND_CAP` | front — the monthly cap gate | **not set**: the code defaults it to 1000 | — |
+
+- **Not the common lists, on purpose.** `d2_front_common_secrets` is shared
+  with front-migrate: a key missing from the live secret there fails the D4
+  pre-deploy gate, i.e. every deploy. In the front-api-only list, an
+  unstaged key fails new front-api tasks only, and only until it is staged.
+- **One operator file, two families.** The Meta app secret is both the
+  front family's `WHATSAPP_META_APP_SECRET` and the connectors family's
+  `WHATSAPP_APP_SECRET`; the populate script resolves both from the single
+  `WHATSAPP_META_APP_SECRET` line, so the Embedded Signup exchange and the
+  webhook HMAC can never run on different apps.
+- **Why the cap is not in Terraform.** The cap gate counts the ledger from
+  every service that sends. A value set on one container would give
+  front-api and front-workers different caps. Change it in code, or in all
+  front env lists at once.
+
+**Staging order — the keys are REQUIRED, so this order is not optional:**
+
+1. Create the operator file and fill its four values (the Meta app that
+   owns the WhatsApp business number; the Meta setup wizard, ticket #431,
+   collects them):
+   ```bash
+   install -m 600 .env.aws-prod-whatsapp.local.example .env.aws-prod-whatsapp.local
+   ```
+   The verify token is ours to choose (`openssl rand -hex 24`, at least 16
+   characters) and must be the same string entered in Meta's webhook
+   configuration.
+2. Repopulate — dry-run first, and check the manifests: `front` lists the
+   three Meta keys, `connectors` the two webhook keys, each sourced from
+   `.env.aws-prod-whatsapp.local`:
+   ```bash
+   ./scripts/populate_d2_secrets.sh --dry-run   # then again without the flag
+   ```
+   The script rewrites EVERY family's secret from the operator files, so
+   all of them must be present (the full-payload rule).
+3. Only then apply the task definitions and roll `front-api` and
+   `connectors`.
+
+The other way round — apply first — leaves every new front-api and
+connectors task failing at secret resolution (the #278 class).
+
+**Offline checks (no AWS, no secrets read):**
+
+```bash
+bash infra/aws/scripts/check_d2_secret_contract.sh
+```
+
+Two directions. First, every key a task definition references is in the
+populate script's REQUIRED list and vice-versa. Second, for the `WHATSAPP_`
+prefix: every key the code reads is provided by Terraform or explicitly
+allowlisted with a reason (`CODE_OPTIONAL_KEYS`, in the script), and
+nothing Terraform provides under the prefix is unread. Run it before
+touching either file or adding a `WHATSAPP_*` getter to the code. It is
+not wired into CI.
+
+**Firecrawl spelling (fixed with this change).** The front payload key is
+`UDAY_MANAGED_FIRECRAWL_API_KEY` — the name Terraform references and the
+code reads. The populate script used to stage it under the pre-rebrand
+`DUST_` name, so a populate run would have written a payload without the
+key every front task needs. The operator file may keep either spelling as
+the source (`from_firecrawl` accepts both); the payload key is always
+`UDAY_`.
+
+**Empty stand-ins (fixed with this change).** `WORKOS_ZOHO_CONNECTION_ID`
+documents an empty string as its stand-in, and the operator file carries it
+empty. The build treated an empty value as a missing one and aborted on it,
+so the populate script could not run at all from a file that followed its
+own comment. `EMPTY_OK_KEYS` (in the script) now accepts an empty value for
+these keys and writes it as `""` — the key must exist in the payload,
+because the task definition references it. An empty value is still refused
+for every other required key.
+
+The full rollout — what flips for a real workspace, the pilot evidence,
+rollback — is in [`WHATSAPP_ROLLOUT.md`](./WHATSAPP_ROLLOUT.md).
+
 ### Known-degraded at D2 — ALL RESOLVED in the close-out (2026-08-24/25)
 
 - ~~core tables + data-source document content~~ → **#88 CLOSED**: core's

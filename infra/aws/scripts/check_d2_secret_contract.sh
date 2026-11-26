@@ -12,8 +12,14 @@
 # secret value); a REQUIRED-but-not-referenced key is dead inventory. Both
 # directions are asserted, per family (front/core/oauth/connectors).
 #
+# Second direction (ticket #463): for the env-key prefixes watched below, every
+# key the CODE reads must be provided by ecs_app.tf (a secrets entry or a
+# plain env entry) or be explicitly listed as optional-with-a-default - and
+# nothing ecs_app.tf provides under those prefixes may be unread. The
+# WhatsApp keys existed in code and in neither file until this was added.
+#
 # Static parse only - no AWS, no terraform, no secrets read. Run before any
-# change that touches either file:
+# change that touches either file or adds a watched key to the code:
 #   bash infra/aws/scripts/check_d2_secret_contract.sh
 # ---------------------------------------------------------------------------
 set -euo pipefail
@@ -43,6 +49,9 @@ if os.path.exists(os.environ.get("D2_TF_FILE_3", "")):
 if os.path.exists(os.environ.get("D2_TF_FILE_4", "")):
     tf += open(os.environ["D2_TF_FILE_4"], encoding="utf-8").read()
 pop = open(os.environ["D2_POPULATE_FILE"], encoding="utf-8").read()
+
+# Env-key prefixes whose code -> deploy-path direction is checked (below).
+CODE_ENV_PREFIXES = ("WHATSAPP_",)
 
 # --- Terraform side: every valueFrom key, grouped by secret family --------
 tf_refs = {}  # family -> set(keys)
@@ -97,6 +106,75 @@ if failures:
 for fam in families:
     print(f"  [{fam}] {len(tf_refs.get(fam, set()))} keys - contract OK")
 print("D2 secret contract OK: ecs_app.tf secrets blocks == populate-script REQUIRED lists.")
+
+# --- Code -> deploy path, for the watched prefixes -------------------------
+# Env keys the code reads but the deploy path deliberately does not set, each
+# with its reason. Every entry is a decision; keep the list short.
+CODE_OPTIONAL_KEYS = {
+    # The monthly send cap: the code defaults it (1000, front/lib/whatsapp/
+    # send_ledger.ts) and it must be identical on every front container - a
+    # Terraform value set on one container would split the cap gate between
+    # the services that send.
+    "WHATSAPP_MONTHLY_SEND_CAP",
+}
+# infra/aws/ecs_app.tf -> the repository root (infra/aws -> infra -> repo).
+repo_root = os.path.abspath(
+    os.path.join(os.path.dirname(os.environ["D2_TF_FILE"]), "..", "..")
+)
+GETTER = re.compile(
+    r"EnvironmentConfig\.get(?:Optional)?EnvVariable\(\s*[\"']([A-Z0-9_]+)[\"']"
+)
+code_env = {}  # key -> "relative/path:line"
+for base in ("front", "connectors/src"):
+    for dirpath, dirnames, filenames in os.walk(os.path.join(repo_root, base)):
+        dirnames[:] = [d for d in dirnames if d not in ("node_modules", "dist")]
+        for fn in filenames:
+            if not fn.endswith(".ts") or fn.endswith(".test.ts"):
+                continue
+            path = os.path.join(dirpath, fn)
+            with open(path, encoding="utf-8", errors="replace") as f:
+                text = f.read()
+            # The key often sits on the line AFTER the getter call (a wrapped
+            # argument), so each match may span lines - hence the whole-file
+            # search, with the line number taken from the match's start.
+            for m in GETTER.finditer(text):
+                if m.group(1).startswith(CODE_ENV_PREFIXES):
+                    lineno = text.count("\n", 0, m.start()) + 1
+                    code_env.setdefault(
+                        m.group(1),
+                        f"{os.path.relpath(path, repo_root)}:{lineno}",
+                    )
+
+provided = set()
+for keys in tf_refs.values():
+    provided.update(keys)
+provided.update(re.findall(r'\{\s*name\s*=\s*"([A-Z0-9_]+)"\s*,\s*value\s*=', tf))
+provided = {k for k in provided if k.startswith(CODE_ENV_PREFIXES)}
+
+code_failures = []
+for key in sorted(set(code_env) - provided - set(CODE_OPTIONAL_KEYS)):
+    code_failures.append(
+        f"{key} is read by the code ({code_env[key]}) but ecs_app.tf provides it nowhere "
+        f"- add a secrets/env entry (+ the populate REQUIRED list), or allowlist it with a reason"
+    )
+for key in sorted(set(CODE_OPTIONAL_KEYS) - set(code_env)):
+    code_failures.append(
+        f"{key} is allowlisted as optional but no code reads it - remove it from CODE_OPTIONAL_KEYS"
+    )
+for key in sorted(provided - set(code_env)):
+    code_failures.append(
+        f"{key} is provided by ecs_app.tf but no code reads it (dead inventory)"
+    )
+
+if code_failures:
+    print("CODE -> DEPLOY-PATH MISMATCH (prefixes %s):" % (CODE_ENV_PREFIXES,))
+    for f in code_failures:
+        print(f"  - {f}")
+    sys.exit(1)
+print(
+    "Code -> deploy path OK for %s: %d key(s) read by the code, all provided or allowlisted."
+    % (CODE_ENV_PREFIXES, len(code_env))
+)
 PYEOF
 )
 

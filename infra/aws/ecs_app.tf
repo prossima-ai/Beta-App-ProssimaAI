@@ -1214,6 +1214,22 @@ locals {
     # exactly these routes, so the key is part of the REQUIRED contract.
     { name = "GITHUB_WEBHOOK_SECRET", valueFrom = "${aws_secretsmanager_secret.d2["connectors"].arn}:GITHUB_WEBHOOK_SECRET::" },
   ]
+
+  # WhatsApp Cloud API webhook (ticket #463): the app secret keys the
+  # X-Hub-Signature-256 HMAC over every inbound POST, the verify token
+  # gates the GET subscription handshake (webhook_whatsapp_bot.ts; absent =
+  # the handler answers 503). Injected into the CONNECTORS task only - the
+  # webhook receiver - so connectors-workers and connectors-migrate never
+  # depend on these keys. One operator file (.env.aws-prod-whatsapp.local)
+  # feeds this family and the front family: the app secret here IS the
+  # front family's WHATSAPP_META_APP_SECRET (single source, the gdrive
+  # precedent). REQUIRED (check_d2_secret_contract.sh): populate BEFORE
+  # the task-def apply - a referenced-but-absent key fails the task at
+  # start (the intended loud gate).
+  d2_connectors_whatsapp_secrets = [
+    { name = "WHATSAPP_APP_SECRET", valueFrom = "${aws_secretsmanager_secret.d2["connectors"].arn}:WHATSAPP_APP_SECRET::" },
+    { name = "WHATSAPP_VERIFY_TOKEN", valueFrom = "${aws_secretsmanager_secret.d2["connectors"].arn}:WHATSAPP_VERIFY_TOKEN::" },
+  ]
 }
 
 resource "aws_ecs_task_definition" "connectors" {
@@ -1253,7 +1269,10 @@ resource "aws_ecs_task_definition" "connectors" {
 
       environment = local.d2_connectors_common_env
 
-      secrets = local.d2_connectors_common_secrets
+      secrets = concat(
+        local.d2_connectors_common_secrets,
+        local.d2_connectors_whatsapp_secrets,
+      )
 
       logConfiguration = local.awslogs_app_log["connectors"]
     },
@@ -2159,6 +2178,28 @@ locals {
     { name = "RAZORPAY_KEY_SECRET", valueFrom = "${aws_secretsmanager_secret.d2["front"].arn}:RAZORPAY_KEY_SECRET::" },
     { name = "RAZORPAY_WEBHOOK_SECRET", valueFrom = "${aws_secretsmanager_secret.d2["front"].arn}:RAZORPAY_WEBHOOK_SECRET::" },
   ]
+
+  # WhatsApp Embedded Signup (ticket #463): the Meta app identity the
+  # in-product connect flow runs under (connection_service.ts; all three
+  # optional in code - unset reports WhatsApp as "not configured" there and
+  # nothing else breaks). Injected into the FRONT-API task ONLY - the
+  # service that serves the connect routes - deliberately NOT into the
+  # common list above: that one is shared with front-migrate, and a key
+  # missing from the live secret there would fail the D4 pre-deploy gate
+  # and block every deploy (the #278 class). Here an unpopulated key fails
+  # new front-api tasks only, and only until it is staged. The app id and
+  # the config id are public identifiers; they ride the secret because they
+  # are PAIRED with the app secret from the ONE operator file
+  # (.env.aws-prod-whatsapp.local - the OAUTH_GOOGLE_DRIVE_CLIENT_ID
+  # precedent). REQUIRED (check_d2_secret_contract.sh): populate BEFORE the
+  # task-def apply. WHATSAPP_MONTHLY_SEND_CAP is NOT set here on purpose:
+  # the code defaults it (1000) and it must be identical on every front
+  # container - setting it on one would split the cap gate.
+  d2_front_api_whatsapp_secrets = [
+    { name = "WHATSAPP_META_APP_ID", valueFrom = "${aws_secretsmanager_secret.d2["front"].arn}:WHATSAPP_META_APP_ID::" },
+    { name = "WHATSAPP_META_APP_SECRET", valueFrom = "${aws_secretsmanager_secret.d2["front"].arn}:WHATSAPP_META_APP_SECRET::" },
+    { name = "WHATSAPP_META_CONFIG_ID", valueFrom = "${aws_secretsmanager_secret.d2["front"].arn}:WHATSAPP_META_CONFIG_ID::" },
+  ]
 }
 
 resource "aws_ecs_task_definition" "front_api" {
@@ -2205,7 +2246,10 @@ resource "aws_ecs_task_definition" "front_api" {
         local.d2_front_common_env,
       )
 
-      secrets = local.d2_front_common_secrets
+      secrets = concat(
+        local.d2_front_common_secrets,
+        local.d2_front_api_whatsapp_secrets,
+      )
 
       # Explicit empties - the ECS API returns these normalized fields on
       # every register (#128).

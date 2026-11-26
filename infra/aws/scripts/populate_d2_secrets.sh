@@ -116,6 +116,14 @@ PLACEHOLDER_WORDS = (
     "staging",
 )
 ALLOW_STAGING = os.environ.get("D2_ALLOW_STAGING") == "1"
+
+# REQUIRED keys whose documented stand-in is an EMPTY string (the operator
+# stages nothing until a dependency exists). The key must still be WRITTEN:
+# a task-def secrets entry that points at an absent key fails the task at
+# start. Until 2026-11-24 the build treated an empty value as a missing one
+# and aborted on exactly these keys, so a file that followed the comment
+# ("stage an empty string") could not be populated at all (ticket #463).
+EMPTY_OK_KEYS = frozenset({"WORKOS_ZOHO_CONNECTION_ID"})
 if ALLOW_STAGING:
     print("WARNING: D2_ALLOW_STAGING=1 - staging-shaped values are allowed "
           "for THIS run only (temporary test). Never use this for a real "
@@ -155,6 +163,7 @@ for name in (
     ".env.aws-prod-opensearch.local", ".env.aws-prod-qdrant.local",
     ".env.aws-prod-redis.local", ".env.aws-prod-github.local",
     ".env.aws-prod-github-actions.local", ".env.aws-prod-gdrive.local",
+    ".env.aws-prod-whatsapp.local",
 ):
     path = os.path.join(root, name)
     if os.path.exists(path) and (stat.S_IMODE(os.stat(path).st_mode) & 0o077):
@@ -165,6 +174,7 @@ env_d2    = load(".env.aws-prod-d2.local", False)   # per-key overrides
 env_github= load(".env.aws-prod-github.local", False)  # GitHub App (oauth family)
 env_github_actions = load(".env.aws-prod-github-actions.local", False)  # platform-actions GitHub App
 env_gdrive = load(".env.aws-prod-gdrive.local", False)  # Google Drive OAuth (oauth family)
+env_whatsapp = load(".env.aws-prod-whatsapp.local", False)  # WhatsApp Cloud API (front + connectors families)
 rds       = load(".env.aws-prod-rds.local", True)
 opensearch= load(".env.aws-prod-opensearch.local", True)
 qdrant    = load(".env.aws-prod-qdrant.local", True)
@@ -209,6 +219,13 @@ def check(key, v):
             sys.exit(f"FATAL: {key} is localhost-shaped - set the prod value in .env.aws-prod-d2.local")
     if key.endswith("_DATABASE_URI") and not v.startswith("postgresql://"):
         sys.exit(f"FATAL: {key} is not a postgresql:// DSN")
+    # WhatsApp (ticket #463): a Meta app id and an Embedded Signup config id
+    # are numeric; the verify token is a secret we generate ourselves and
+    # must not be short (it gates the webhook subscription handshake).
+    if key in ("WHATSAPP_META_APP_ID", "WHATSAPP_META_CONFIG_ID") and not v.isdigit():
+        sys.exit(f"FATAL: {key} must be numeric (a Meta app id / Embedded Signup config id)")
+    if key == "WHATSAPP_VERIFY_TOKEN" and len(v) < 16:
+        sys.exit("FATAL: WHATSAPP_VERIFY_TOKEN is shorter than 16 characters (generate: openssl rand -hex 24)")
     return v
 
 # (key, resolver) per secret. resolver returns (value|None, source).
@@ -258,6 +275,24 @@ def from_github_actions_pem(k):
 def from_gdrive(k):
     return env_gdrive.get(k), ".env.aws-prod-gdrive.local"
 
+# WhatsApp (ticket #463): ONE operator file feeds TWO families. The Meta app
+# secret is BOTH the front family's Embedded Signup key
+# (WHATSAPP_META_APP_SECRET) and the connectors family's webhook HMAC key
+# (WHATSAPP_APP_SECRET) - two payload names, one source value - so a
+# rotation can never leave the two halves of the same app out of step
+# (the Browserless / LiteLLM single-source precedent).
+def from_whatsapp(k):
+    return env_whatsapp.get(k), ".env.aws-prod-whatsapp.local"
+def from_whatsapp_app_secret(k):
+    return env_whatsapp.get("WHATSAPP_META_APP_SECRET"), ".env.aws-prod-whatsapp.local"
+
+# Firecrawl: the UDAY_ spelling in the operator file wins; the pre-rebrand
+# DUST_ spelling (how the file has carried it since 2026-11-02) is accepted
+# as the source, so this fix needs no operator edit.
+def from_firecrawl(k):
+    v, src = val("UDAY_MANAGED_FIRECRAWL_API_KEY")
+    return (v, src) if v else val("DUST_MANAGED_FIRECRAWL_API_KEY")
+
 REQUIRED_FRONT = [
     "FRONT_DATABASE_URI", "CONNECTORS_DATABASE_URI", "CORE_DATABASE_URI",
     "FRONT_DATABASE_READ_REPLICA_URI", "CONNECTORS_DATABASE_READ_REPLICA_URI",
@@ -269,7 +304,8 @@ REQUIRED_FRONT = [
     # sign-in screen's Zoho button. Referenced by the front task-def secrets
     # blocks - stage an empty string until the operator creates the
     # connection (the login route refuses provider=Zoho honestly while
-    # empty; NOVU/stand-in precedent).
+    # empty). Accepted as EMPTY_OK_KEYS: written to the payload as "" so the
+    # task-def reference resolves.
     "WORKOS_ZOHO_CONNECTION_ID",
     "WORKOS_WEBHOOK_SECRET", "WORKOS_WEBHOOK_SIGNING_SECRET",
     "WORKOS_ACTION_SECRET", "WORKOS_ACTION_SIGNING_SECRET",
@@ -332,8 +368,21 @@ REQUIRED_FRONT = [
     # (workspace metadata webSearchProvider unset -> firecrawl in
     # web_search_browse/tools/index.ts). Referenced by
     # d2_front_common_secrets (REQUIRED; populate before the task-def
-    # apply). Source: .env.aws-prod-d2.local.
-    "DUST_MANAGED_FIRECRAWL_API_KEY",
+    # apply). Source: .env.aws-prod-d2.local. The payload key is the UDAY_
+    # spelling - the one ecs_app.tf references and the code reads
+    # (credentials.ts); the operator file may still carry the pre-rebrand
+    # DUST_ spelling as the SOURCE (from_firecrawl accepts both). Until
+    # 2026-11-24 this list said DUST_, so a populate run would have written
+    # a payload without the key the front task defs reference (ticket #463).
+    "UDAY_MANAGED_FIRECRAWL_API_KEY",
+    # WhatsApp Embedded Signup (ticket #463): the Meta app identity the
+    # in-product connect flow runs under. Referenced by the FRONT-API task
+    # def only (d2_front_api_whatsapp_secrets - not the common list, so
+    # front-migrate never depends on them); REQUIRED because that block
+    # references them (check_d2_secret_contract.sh). Source: the ONE
+    # operator file .env.aws-prod-whatsapp.local, which also feeds the
+    # connectors family's webhook keys. Populate BEFORE the task-def apply.
+    "WHATSAPP_META_APP_ID", "WHATSAPP_META_APP_SECRET", "WHATSAPP_META_CONFIG_ID",
 ]
 # NOTE: WORKOS_API_HOSTNAME and WORKOS_SESSION_COOKIE_DOMAIN are plain
 # task-def env in ecs_app.tf (public config, not secrets) - do NOT add them
@@ -360,8 +409,13 @@ def build(secret, required, optional):
         if v:
             payload[key] = v
             manifest.append((key, src))
-        elif key in required:
+        elif key in required and key not in EMPTY_OK_KEYS:
             errors.append(key)
+        elif key in required:
+            # An accepted empty stand-in: written as "" so the referenced
+            # key exists in the payload (see EMPTY_OK_KEYS).
+            payload[key] = ""
+            manifest.append((key, src + " (EMPTY stand-in)"))
     for k in required + optional:
         # DSN keys come ONLY from .env.aws-prod-rds.local: a .env fallback
         # would silently deliver the OLD GCP-instance DSNs.
@@ -387,12 +441,20 @@ def build(secret, required, optional):
             add(k, from_github_actions_pem)
         elif k in ("OAUTH_GOOGLE_DRIVE_CLIENT_ID", "OAUTH_GOOGLE_DRIVE_CLIENT_SECRET"):
             add(k, from_gdrive)
+        elif k in ("WHATSAPP_META_APP_ID", "WHATSAPP_META_CONFIG_ID", "WHATSAPP_VERIFY_TOKEN"):
+            add(k, from_whatsapp)
+        elif k in ("WHATSAPP_META_APP_SECRET", "WHATSAPP_APP_SECRET"):
+            add(k, from_whatsapp_app_secret)
+        elif k == "UDAY_MANAGED_FIRECRAWL_API_KEY":
+            add(k, from_firecrawl)
         else:
             add(k, val)
     if errors:
         sys.exit(f"FATAL [{secret}]: required values missing: {', '.join(errors)}")
     # validate requireds now that they are resolved
     for k in required:
+        if k in EMPTY_OK_KEYS and payload.get(k) == "":
+            continue
         check(k, payload.get(k))
     return payload, manifest
 
@@ -485,7 +547,13 @@ p, m = build("connectors",
     ["CONNECTORS_DATABASE_URI", "CONNECTORS_DATABASE_READ_REPLICA_URI",
      "REDIS_URI", "REDIS_CACHE_URI",
      "UDAY_CONNECTORS_SECRET", "UDAY_CONNECTORS_WEBHOOKS_SECRET",
-     "GITHUB_WEBHOOK_SECRET"],
+     "GITHUB_WEBHOOK_SECRET",
+     # WhatsApp Cloud API webhook (ticket #463): HMAC app secret + the
+     # subscription verify token. Referenced by the CONNECTORS task def
+     # only (d2_connectors_whatsapp_secrets). WHATSAPP_APP_SECRET resolves
+     # from the SAME source value as the front family's
+     # WHATSAPP_META_APP_SECRET (one operator file, both families).
+     "WHATSAPP_APP_SECRET", "WHATSAPP_VERIFY_TOKEN"],
     ["FIRECRAWL_API_KEY", "INTERCOM_CLIENT_SECRET"])
 p = add_legacy_aliases(p)
 secrets["connectors"] = (p, m)
