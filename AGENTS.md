@@ -4570,3 +4570,55 @@ Each ticket states why it matters, what to verify, the expected outcome, and the
 exact files/commands. The env layer throws on first access rather than at boot,
 so missing/placeholder vars pass startup and fail mid-request — that is the core
 hidden-issue class the document targets.
+
+
+## BEDROCK/FIREWORKS MODEL CONTRACTS FIXED + DEPLOYED (PR #528, squash 36baf75ca5) + WEB BUNDLE BUILT — the "gpt-oss error + Fireworks save fails" pair root-caused to 4 live contract bugs; every Bedrock/Fireworks model live-verified through the platform's own endpoint suites (added 2026-12-04)
+
+**The diagnosis (all reproduced live before fixing):** (1) gpt-oss-120b/20b
+failed EVERY agent-loop call: the LiteLLM client sent reasoning_effort:"none"
+(default effort) and Bedrock Converse refuses it for Harmony models
+(prod-log + live effort×model matrix; gpt-oss accepts low/medium/high only).
+(2) ergo-1/kimi-k3(-bedrock)/kimi-k3.1(-bedrock)/mistral-large-2402 reject
+explicit TEMPERATURE outright ("This model doesn't support the temperature
+field") — found by running the platform's live endpoint suites through an SSM
+tunnel to the prod proxy. (3) The 4 #527 Bedrock additions advertised
+medium/high behind the none-only bedrock schema (parse-time failure for any
+agent that picked them) — caught by a new catalog<->endpoint tripwire.
+(4) glm-5p3/glm-5p3-flash/muse-spark-open/inkling-2-mini (Fireworks) are
+THINKING-ONLY: Fireworks 400s reasoning_effort=none ("...is a thinking-only
+model; disabling thinking is not supported"); inkling-2-mini reasons anyway —
+in the agent loop they failed on the default effort. (5) The Fireworks SAVE
+error was the browser: the Hostinger web bundle predates #527 and its
+z.enum(MODEL_IDS) rejects the new ids client-side (no failed request ever
+reached the API — log census). Stale-bundle class: web deploys are manual.
+
+**Fixes (red-first, lane 312 green, tsgo=10 baseline, biome clean, CI 9/9):**
+LiteLLM client omits reasoning_effort when none; bedrockNoTemperatureConfig
+Schema drops temperature at parse for the 4 rejecters (both buildConfig and
+the test runner parse through configSchema — one schema fixes both layers);
+4 Bedrock catalog configs none-only; 4 Fireworks configs get the kimi-k3
+thinking-only contract (no none tier, useNativeLightReasoning); tripwires:
+advertised efforts must survive configParsers+schema.parse, listed ids must
+pass ModelSelectionSchema (the save path); live test setups updated
+(INPUT_CONFIGURATION_ERROR for r-none on thinking-only, HAS_REASONING for
+always-thinking, SUCCESS for nondeterministic glm-5 — CI tsgo caught that the
+setup map requires every case key; re-run tsgo after EVERY edit).
+
+**Live verification (the platform's own endpoint suites, real providers):**
+Bedrock 43 models: every contract case green (ergo-1 40/40, kimi-k3.1 40/40,
+gpt-oss none-cases green; residual = behaviour flakes: calculator tool-choice,
+greeting text). Fireworks 711/720 (was 695 with 25 contract errors). Z.ai
+free 36/40. Available models: 75 ids served (18 Fireworks + 44 Bedrock + …).
+DEPLOYED: build-aws (digests d3e70df7/0572dfb6, 04:14) → deploy_gate gate 3/3
+→ roll :35/:59 → stable → post-deploy; healthz 200, 0 alarms.
+**Operator leg:** upload .scratch/UPLOAD-ME-uday-36baf75ca5-FLAT.tar.gz into
+public_html (flat extract, .htaccess EXCLUDED so the live host-split routing
+survives) → hard-refresh → the Fireworks save works.
+
+**Pre-existing, documented not fixed:** claude sonnet/opus-4.6 litellm test
+matrices predate the temperature-1 union (test-only reds, runtime safe);
+mistral-large-2402 cannot stream with tools on Bedrock at all (tool agents
+fail; decide chat-only vs drop); /api/app-status 500 since ≥Dec-2
+(STATUS_PAGE_API_TOKEN unset); 5 services still pull stale dust/* ECR repos.
+Change reports: change-reports/2026-12-03-model-picker-servability.md
+(Continued sections 2026-12-04 deploy + fix round).
