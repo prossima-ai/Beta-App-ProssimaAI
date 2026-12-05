@@ -337,6 +337,11 @@ REQUIRED_FRONT = [
     # precedents). Referenced by d2_front_common_secrets; populate before
     # the task-def apply.
     "EGRESS_PROXY_JWT_SECRET",
+    # Sandbox exec tokens (2026-12-05): HS256 signing secret for the sbt-
+    # JWTs the bash tool mints and /sandbox/actions verifies. Referenced by
+    # d2_front_common_secrets; the live value is already in the secret
+    # (staged with the out-of-band front-api:36/front-workers:60 fix).
+    "UDAY_SANDBOX_JWT_SECRET",
     # Firecrawl (2026-11-02): the websearch tool's DEFAULT search provider
     # (workspace metadata webSearchProvider unset -> firecrawl in
     # web_search_browse/tools/index.ts). Referenced by
@@ -355,7 +360,7 @@ REQUIRED_FRONT = [
 # ecs_app.tf.
 OPTIONAL_FRONT = [
     "E2B_DOMAIN",
-    "VIZ_JWT_SECRET", "UDAY_SANDBOX_JWT_SECRET",
+    "VIZ_JWT_SECRET",
     "UDAY_AUTH_REDIRECT_BASE_URL",
     # TRANSITIONAL (spec #333 / #338, remove in #340 post-apply cleanup):
     # the LIVE pre-apply front task-def revisions still reference the Stripe

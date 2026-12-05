@@ -324,6 +324,15 @@ resource "aws_ecs_task_definition" "egress_proxy" {
         # guessing (the E5 restore ?region= lesson).
         { name = "EGRESS_PROXY_AWS_REGION", value = var.region },
         { name = "EGRESS_PROXY_POLICY_BUCKET", value = aws_s3_bucket.app["egress-policy"].id },
+        # Default-allowlist domains (2026-12-05): the platform API host the
+        # sandbox itself must reach — dsbx child-action callbacks (UDAY_API_URL
+        # -> ${local.public_urls.api}) and the egress-token issuer's own health
+        # path. Without an entry here the ONLY allow source is the S3 policy
+        # bucket (empty by default), so every sandbox network call - including
+        # the call back into the platform - dies as proxy_denied. The
+        # InvalidDomains env parses comma-separated; no port component (bare
+        # hostname — public_urls.api is a full URL, hence the app_domain form).
+        { name = "EGRESS_PROXY_ALLOWED_DOMAINS", value = "api.${local.app_domain}" },
         # The JWT/policy cache window. 60s default; the /invalidate-policy
         # path (front POSTs via Cloud Map) makes policy writes visible
         # within seconds regardless.

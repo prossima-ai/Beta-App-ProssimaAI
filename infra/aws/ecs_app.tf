@@ -96,7 +96,9 @@ locals {
       #   with the Stripe rail).
       # (Optional keys the script may also carry - unreferenced, inert until
       # a task-def secrets entry exists: E2B_DOMAIN,
-      # VIZ_JWT_SECRET, UDAY_SANDBOX_JWT_SECRET.
+      # VIZ_JWT_SECRET.
+      # UDAY_SANDBOX_JWT_SECRET moved to REQUIRED + referenced (sandbox
+      # exec-token signing, 2026-12-05 out-of-band fix converged here).
       # WORKOS_API_HOSTNAME and
       # WORKOS_SESSION_COOKIE_DOMAIN are PLAIN task-def env, not secret
       # payload - see d2_front_common_env.)
@@ -2140,6 +2142,13 @@ locals {
     { name = "UDAY_CONNECTORS_SECRET", valueFrom = "${aws_secretsmanager_secret.d2["front"].arn}:UDAY_CONNECTORS_SECRET::" },
     { name = "UDAY_CONNECTORS_WEBHOOKS_SECRET", valueFrom = "${aws_secretsmanager_secret.d2["front"].arn}:UDAY_CONNECTORS_WEBHOOKS_SECRET::" },
     { name = "E2B_API_KEY", valueFrom = "${aws_secretsmanager_secret.d2["front"].arn}:E2B_API_KEY::" },
+    # Sandbox exec-token signing (HS256) for the /sandbox/actions callback
+    # routes (2026-12-05): every sandbox__bash call mints an sbt- JWT with
+    # this and the dsbx CLI inside the sandbox presents it back. Absent =>
+    # the bash tool throws "UDAY_SANDBOX_JWT_SECRET is required but not set"
+    # after the sandbox is already created (the live failure this wiring
+    # converges; staged out-of-band as front-api:36 / front-workers:60).
+    { name = "UDAY_SANDBOX_JWT_SECRET", valueFrom = "${aws_secretsmanager_secret.d2["front"].arn}:UDAY_SANDBOX_JWT_SECRET::" },
     { name = "UDAY_MANAGED_DEEPSEEK_API_KEY", valueFrom = "${aws_secretsmanager_secret.d2["front"].arn}:UDAY_MANAGED_DEEPSEEK_API_KEY::" },
     # Platform-managed Z.ai key (2026-11-12): makes z_ai a Uday-managed
     # provider (getUdayManagedProviderIds) — GLM models become available to
