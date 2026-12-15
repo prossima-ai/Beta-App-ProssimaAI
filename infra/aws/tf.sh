@@ -35,9 +35,10 @@ REGION="ap-southeast-2"
 # When #84 merges and an apply has re-synced the live shape, DELETE the
 # entries - an empty list disables the guard entirely.
 # EMPTIED 2026-08-25: PR #84 merged (8e414ca) and its convergence apply
-# ran - the temporal shape (FireLens task + managed group + secret-backed
-# key + 3-statement policy) is now the config-of-record and the drift is
-# gone. An empty list disables the guard entirely.
+# ran - the temporal shape (then a FireLens task + managed group +
+# secret-backed key + 3-statement policy) became the config-of-record and
+# the drift was gone. (#388 later reverted that shape to plain awslogs.)
+# An empty list disables the guard entirely.
 PARKED_RESOURCES=()
 
 # Refuse untargeted mutating actions while the park-list is live. Targeted

@@ -4,9 +4,10 @@
 # endpoint was removed 2026-12-01, cost-400; the S3 layer-download leg of a
 # pull rides the free S3 gateway endpoint).
 #
-# 10 components: front-api, front-workers (both built from front.Dockerfile,
+# 9 components: front-api, front-workers (both built from front.Dockerfile,
 # different targets), core, connectors, oauth, egress-proxy, litellm, tika,
-# web-session, datadog-agent (the DBM thin build, spec #283).
+# web-session. (The datadog-agent DBM image left with the Datadog removal,
+# #389.)
 # ---------------------------------------------------------------------------
 
 locals {
@@ -23,7 +24,6 @@ locals {
     "uday/litellm",
     "uday/tika",
     "uday/web-session",
-    "uday/datadog-agent",
     # LEGACY COMPAT (rebrand cutover — remove in UDAY_REBRAND_CUTOVER.md
     # step 9): live pre-rebrand task defs pull dust/* repos; keep them in TF
     # so the in-place rename cannot destroy repos running services still
@@ -37,7 +37,6 @@ locals {
     "dust/litellm",
     "dust/tika",
     "dust/web-session",
-    "dust/datadog-agent",
   ]
 }
 
@@ -59,7 +58,7 @@ resource "aws_ecr_repository" "main" {
   # NOTE (AWS provider v6): the per-repo `image_scanning { scan_on_push }` block
   # was removed. Scan-on-push is now configured account-wide via
   # aws_ecr_registry_scanning_configuration below, which is the v6 idiom and
-  # lets one rule cover all 8 repos.
+  # lets one rule cover every repo.
 
   # SSE-KMS with the foundation key. (ECR also offers AES256 default; we use the
   # CMK so the Phase F cost-allocation + key-rotation story is uniform.)
@@ -76,7 +75,7 @@ resource "aws_ecr_repository" "main" {
 # Account-level scan-on-push (AWS provider v6 idiom — replaces the removed
 # per-repo `image_scanning` block). The v6 resource only accepts
 # filter_type="WILDCARD", so we match every repo under the `uday/*` namespace
-# (all 10 service repos + sbx-bedrock live there) with one rule. Cheap
+# (every service repo + sbx-bedrock live there) with one rule. Cheap
 # security signal surfaced in Phase F.
 #
 # BASIC, not ENHANCED (#269, Oct 2026): ENHANCED bills per-image Inspector

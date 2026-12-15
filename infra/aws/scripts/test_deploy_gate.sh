@@ -293,12 +293,11 @@ expect_exit_zero "$RC"
 expect_called "wait services-stable"
 if grep -q -- "--services prossima-prod-litellm" "$CALLS"; then ok "wait used the litellm service name"; else bad "litellm service name missing from wait"; fi
 
-echo "-- case 7e: wait accepts the DBM datadog-agent family (spec #283)"
+echo "-- case 7e: wait rejects the destroyed datadog-agent family (#389: stack removed)"
 reset_state
 run_gate wait datadog-agent
-expect_exit_zero "$RC"
-expect_called "wait services-stable"
-if grep -q -- "--services prossima-prod-datadog-agent" "$CALLS"; then ok "wait used the datadog-agent service name"; else bad "datadog-agent service name missing from wait"; fi
+expect_exit_nonzero "$RC"
+if [ -s "$CALLS" ]; then bad "aws was invoked for a removed family"; else ok "no aws call for a removed family"; fi
 
 echo "-- case 7f: wait accepts the E6 egress-proxy family (#26)"
 reset_state

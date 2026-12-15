@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
-# Phase D2 - populate the 8 runtime Secrets Manager secrets (ecs_app.tf).
-# (temporal.tf's temporal_datadog family was removed by the Datadog
-# removal #388; #389 destroys that secret itself.)
+# Phase D2 - populate the runtime Secrets Manager secrets (ecs_app.tf).
 #
 # Reads ONLY gitignored operator files + terraform outputs; NEVER prints a
 # value (dry-run prints key NAMES + sources only); writes each payload to a
@@ -56,7 +54,7 @@
 #
 # Usage:
 #   ./scripts/populate_d2_secrets.sh --dry-run   # inventory + source check
-#   ./scripts/populate_d2_secrets.sh             # put-secret-value x9
+#   ./scripts/populate_d2_secrets.sh             # put-secret-value per family
 #
 # Re-running is safe: put-secret-value creates a NEW version (AWSCURRENT
 # moves); ECS tasks pick it up at next container start (force-new-deployment
@@ -473,15 +471,6 @@ p, m = build("oauth",
 p = add_legacy_aliases(p)
 secrets["oauth"] = (p, m)
 
-# D8 remnant: the SHARED datadog secret (ecs_app.tf d2_secrets["datadog"]).
-# Post-#387/#388 only the datadog-agent stack reads it (the temporal-datadog
-# populate family is GONE with the temporal revert; that secret is inert
-# until #389 destroys it). Rotation = ONE DD_API_KEY edit + one script run
-# + a re-roll of the datadog-agent service.
-p, m = build("datadog", ["DD_API_KEY"], [])
-p = add_legacy_aliases(p)
-secrets["datadog"] = (p, m)
-
 # D5 (#17): the LiteLLM proxy's own family (ecs_app.tf d2_secrets["litellm"])
 # - exactly one key, same source value as the front family's bearer key.
 p, m = build("litellm", ["LITELLM_MASTER_KEY"], [])
@@ -510,17 +499,6 @@ p, m = build("connectors",
 p = add_legacy_aliases(p)
 secrets["connectors"] = (p, m)
 
-# DBM (spec #283): the datadog DB monitoring user's passwords, one per RDS
-# instance. REQUIRED since T6: the datadog-agent task-def secrets block
-# references both keys (check_d2_secret_contract.sh enforces the pairing) -
-# a populate missing them would fail the monitoring task at start, by
-# design. Values are operator-minted (openssl rand -hex 32) into
-# .env.aws-prod-d2.local and MUST match what T3's CREATE ROLE set (the
-# bootstrap re-syncs the role to this file's values on every run).
-p, m = build("datadog-db",
-    ["DATADOG_DB_APP_PASSWORD", "DATADOG_DB_TEMPORAL_PASSWORD"], [])
-secrets["datadog-db"] = (p, m)
-
 for name, (payload, manifest) in secrets.items():
     path = os.path.join(tmp, f"payload-{name}.json")
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
@@ -539,7 +517,7 @@ python3 -c "$PY" || exit 1
 # Matches ${local.name_prefix}-secret-* in ecs_app.tf; overridable via env
 # so a renamed prefix never silently diverges the script from state.
 PREFIX="${D2_SECRET_PREFIX:-prossima-prod-secret}"
-for name in front core oauth connectors litellm web-session datadog datadog-db; do
+for name in front core oauth connectors litellm web-session; do
   COUNT=$(wc -l < "$TMPDIR_D2/manifest-$name.txt")
   echo ""
   echo "== $PREFIX-$name : $COUNT keys =="
