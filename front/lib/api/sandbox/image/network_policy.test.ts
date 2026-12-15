@@ -16,9 +16,6 @@ const REQUIRED_EXISTING_ENTRIES = [
   // S3 — mount-s3 mounts run as root (E4)
   "s3.ap-southeast-2.amazonaws.com",
   "*.s3.ap-southeast-2.amazonaws.com",
-  // Datadog EU — sandbox telemetry runs as root
-  "http-intake.logs.datadoghq.eu",
-  "api.datadoghq.eu",
   // GCP-hosted egress proxies (serving production until the post-soak cut)
   "*.uday.prossimatech.com",
   "104.199.4.80/32", // uday.prossimatech.com

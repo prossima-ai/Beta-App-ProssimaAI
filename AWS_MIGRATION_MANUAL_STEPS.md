@@ -187,16 +187,14 @@ backend, and it cannot know your GitHub org/repo IDs.
   ```
 
 ### B7. Create the remaining GitHub secrets + var for build-aws.yml  (GATE for image builds)
-- **Why:** `build-aws.yml` reads these. Depot is the build engine; Datadog +
-  Virtuoso are production telemetry/license parity with the GCP build path.
-- **Do:** set each (skip Datadog/Virtuoso if not used — the workflow guards
-  them, but Depot is required for any build):
+- **Why:** `build-aws.yml` reads these. Depot is the build engine; Virtuoso is
+  production license parity with the GCP build path.
+- **Do:** set each (skip Virtuoso if not used — the workflow guards it, but
+  Depot is required for any build):
   ```bash
   gh secret set DEPOT_PROJECT_TOKEN    --body "<depot token>"
   gh secret set DEPOT_PROJECT_ID       --body "<depot project id>"
-  # Optional (telemetry/license parity with the GCP path):
-  gh secret set DD_API_KEY             --body "<datadog api key>"
-  gh secret set DD_CLIENT_TOKEN        --body "<datadog client token>"
+  # Optional (license parity with the GCP path):
   gh secret set VIRTUOSO_LICENSE_KEY   --body "<virtuoso license key>"
   # Required for front-api / front-workers builds (custom model config fetch):
   gh variable set MODEL_CONFIG_BUCKET  --body "<s3 bucket holding model-configs/custom.json>"
@@ -475,8 +473,8 @@ Repos created after ~2026-07-15 do by default. Older repos emit
 
 ### G3. GitHub secrets + variables
 Set in B7. Recap: `AWS_GHA_BUILD_ROLE_ARN`, `DEPOT_PROJECT_TOKEN`,
-`DEPOT_PROJECT_ID` (required); `DD_API_KEY`, `DD_CLIENT_TOKEN`,
-`VIRTUOSO_LICENSE_KEY` (optional telemetry/license parity); variable
+`DEPOT_PROJECT_ID` (required); `VIRTUOSO_LICENSE_KEY` (optional license
+parity); variable
 `MODEL_CONFIG_BUCKET` (required for front builds).
 
 ---

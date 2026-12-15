@@ -26,9 +26,6 @@ inputs:
   depot_us_token:
     description: "US Depot token"
     required: true
-  dd_client_token:
-    description: "Datadog client token"
-    required: false
   commit_sha:
     description: "Commit SHA"
     required: true
@@ -133,10 +130,8 @@ runs:
           build_args+=("--build-arg NEXT_PUBLIC_VIRTUOSO_LICENSE_KEY=${{ inputs.virtuoso_license_key }}")
         fi
 
-        # Set the Datadog client token + service name for any front / front-edge build,
+        # front / front-edge builds carry a build date.
         if [[ "$BASE_COMPONENT" == "front" || "$BASE_COMPONENT" == "front-edge" ]]; then
-          build_args+=("--build-arg NEXT_PUBLIC_DATADOG_CLIENT_TOKEN=${{ inputs.dd_client_token }}")
-          build_args+=("--build-arg NEXT_PUBLIC_DATADOG_SERVICE=$BASE_COMPONENT")
           build_args+=("--build-arg NEXT_PUBLIC_BUILD_DATE=$(date +%s)")
         fi
 

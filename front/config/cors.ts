@@ -64,13 +64,6 @@ export const ALLOWED_HEADERS = [
   // Marketing site (academy quiz/progress endpoints).
   "x-academy-browser-id",
   "x-csrf-token",
-  // Datadog RUM tracing headers (injected automatically by the browser SDK).
-  "traceparent",
-  "tracestate",
-  "x-datadog-origin",
-  "x-datadog-parent-id",
-  "x-datadog-sampling-priority",
-  "x-datadog-trace-id",
 ] as const;
 type AllowedHeaderType = (typeof ALLOWED_HEADERS)[number];
 

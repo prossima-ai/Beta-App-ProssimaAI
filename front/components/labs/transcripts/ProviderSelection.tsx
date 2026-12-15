@@ -3,7 +3,7 @@ import type { GetLabsTranscriptsConfigurationResponseBody } from "@app/lib/api/l
 import { useRegionContext } from "@app/lib/auth/RegionContext";
 import { clientFetch } from "@app/lib/egress/client";
 import { useLabsTranscriptsIsConnectorConnected } from "@app/lib/swr/labs";
-import datadogLogger from "@app/logger/datadogLogger";
+import clientLogger from "@app/logger/clientLogger";
 import type {
   LabsTranscriptsConfigurationType,
   LabsTranscriptsProviderType,
@@ -141,7 +141,7 @@ export function ProviderSelection({
       const response = await saveConnectorConnection("gong");
       if (!response.ok) {
         const errorText = await response.text();
-        datadogLogger.error(
+        clientLogger.error(
           {
             status: response.status,
             error: errorText,
@@ -166,7 +166,7 @@ export function ProviderSelection({
 
       await mutateTranscriptsConfiguration();
     } catch (error) {
-      datadogLogger.error(
+      clientLogger.error(
         {
           error: error instanceof Error ? error.message : String(error),
           workspaceId: owner.sId,

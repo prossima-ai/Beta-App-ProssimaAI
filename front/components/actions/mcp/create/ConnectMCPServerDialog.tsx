@@ -29,7 +29,7 @@ import {
   useDiscoverOAuthMetadata,
   useUpdateMCPServerView,
 } from "@app/lib/swr/mcp_servers";
-import datadogLogger from "@app/logger/datadogLogger";
+import clientLogger from "@app/logger/clientLogger";
 import {
   OAUTH_PROVIDER_NAMES,
   validateOAuthCredentials,
@@ -284,7 +284,7 @@ export function ConnectMCPServerDialog({
           title: "Cannot submit credentials",
           description: "The credentials form is not ready. Please retry.",
         });
-        datadogLogger.error(
+        clientLogger.error(
           {
             workspaceId: owner.sId,
             mcpServerId: mcpServerView.server.sId,
@@ -300,7 +300,7 @@ export function ConnectMCPServerDialog({
       if (!credentialId) {
         // The form surfaced its own notification for the specific failure;
         // log here so we also have a parent-side breadcrumb.
-        datadogLogger.warn(
+        clientLogger.warn(
           {
             workspaceId: owner.sId,
             mcpServerId: mcpServerView.server.sId,
@@ -317,7 +317,7 @@ export function ConnectMCPServerDialog({
         provider: authorization.provider,
       });
       if (!connectionCreationRes) {
-        datadogLogger.error(
+        clientLogger.error(
           {
             workspaceId: owner.sId,
             mcpServerId: mcpServerView.server.sId,
@@ -332,7 +332,7 @@ export function ConnectMCPServerDialog({
         oAuthUseCase: useCase,
       });
       if (!updateServerViewRes) {
-        datadogLogger.error(
+        clientLogger.error(
           {
             workspaceId: owner.sId,
             mcpServerId: mcpServerView.server.sId,
@@ -351,7 +351,7 @@ export function ConnectMCPServerDialog({
         title: "Failed to connect the tool",
         description: e.message,
       });
-      datadogLogger.error(
+      clientLogger.error(
         { workspaceId: owner.sId, err: e },
         "Unexpected error in handleStaticCredentialSave"
       );

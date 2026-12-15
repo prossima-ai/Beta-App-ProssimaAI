@@ -125,9 +125,6 @@ export const PROXY_ONLY_NETWORK_POLICY: NetworkPolicy = {
     // the forwarder, whose allowlist is separate.
     "s3.ap-southeast-2.amazonaws.com",
     "*.s3.ap-southeast-2.amazonaws.com",
-    // Datadog EU — sandbox telemetry runs as root
-    "http-intake.logs.datadoghq.eu",
-    "api.datadoghq.eu",
     // Regional egress proxy — the forwarder (root) connects by resolved IP,
     // but E2B's domain-based allowOut needs the wildcard too.
     "*.uday.prossimatech.com",

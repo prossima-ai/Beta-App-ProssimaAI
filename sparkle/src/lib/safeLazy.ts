@@ -1,6 +1,6 @@
 import { type ComponentType, lazy } from "react";
 
-import { reportToDatadog } from "./reportToDatadog";
+import { reportClientError } from "./reportClientError";
 
 export const FORCE_RELOAD_SESSION_KEY = "force_reload_at";
 export const FORCE_RELOAD_INTERVAL_MS = 10_000;
@@ -115,7 +115,7 @@ export function safeLazy<T extends ComponentType<any>>(
 
         // Transient error: retry after a delay.
         if (attempt < MAX_RETRIES) {
-          reportToDatadog(error, {
+          reportClientError(error, {
             source: "safeLazy",
             event: "retry",
             attempt: attempt + 1,
@@ -136,7 +136,7 @@ export function safeLazy<T extends ComponentType<any>>(
 
     // If the caller prevents reload (e.g. unsaved work), throw immediately.
     if (options?.canReload && !options.canReload()) {
-      reportToDatadog(lastError, {
+      reportClientError(lastError, {
         source: "safeLazy",
         event: "reload_blocked",
         diagnostic,
@@ -152,7 +152,7 @@ export function safeLazy<T extends ComponentType<any>>(
       !Number.isFinite(lastMs) || nowMs - lastMs > FORCE_RELOAD_INTERVAL_MS;
 
     if (!shouldReload) {
-      reportToDatadog(lastError, {
+      reportClientError(lastError, {
         source: "safeLazy",
         event: "reload_skipped",
         diagnostic,
@@ -161,7 +161,7 @@ export function safeLazy<T extends ComponentType<any>>(
     }
 
     // Reload to fetch fresh assets after a deploy.
-    reportToDatadog(lastError, {
+    reportClientError(lastError, {
       source: "safeLazy",
       event: "reload",
       diagnostic,

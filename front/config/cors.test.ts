@@ -25,10 +25,24 @@ describe("isAllowedOrigin", () => {
 });
 
 describe("isAllowedHeader", () => {
-  it("keeps accepting the browser-SDK tracing headers", () => {
-    for (const header of ["traceparent", "x-csrf-token"]) {
-      expect(isAllowedHeader(header)).toBe(true);
-      expect(ALLOWED_HEADERS).toContain(header);
+  it("accepts the CSRF header", () => {
+    expect(isAllowedHeader("x-csrf-token")).toBe(true);
+    expect(ALLOWED_HEADERS).toContain("x-csrf-token");
+  });
+
+  it("rejects the tracing headers the Datadog browser SDK used to send", () => {
+    // Nothing sends these since the browser SDK left (#392), so they are no
+    // longer allowed: an allowlist entry without a producer is only surface.
+    for (const header of [
+      "traceparent",
+      "tracestate",
+      "x-datadog-origin",
+      "x-datadog-parent-id",
+      "x-datadog-sampling-priority",
+      "x-datadog-trace-id",
+    ]) {
+      expect(isAllowedHeader(header)).toBe(false);
+      expect(ALLOWED_HEADERS).not.toContain(header);
     }
   });
 });

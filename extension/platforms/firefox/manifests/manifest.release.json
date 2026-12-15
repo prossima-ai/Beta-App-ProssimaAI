@@ -8,14 +8,11 @@
           "personallyIdentifyingInfo",
           "authenticationInfo",
           "websiteContent"
-        ],
-        "optional": [
-          "technicalAndInteraction"
         ]
       }
     }
   },
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'self'; connect-src 'self' https://browser-intake-datadoghq.eu https://uday.prossimatech.com/ https://uday.prossimatech.com/ https://*.novu.co wss://*.novu.co wss://api.elevenlabs.io data:; frame-src https://uday.prossimatech.com https://uday.prossimatech.com"
+    "extension_pages": "script-src 'self'; object-src 'self'; connect-src 'self' https://uday.prossimatech.com/ https://uday.prossimatech.com/ https://*.novu.co wss://*.novu.co wss://api.elevenlabs.io data:; frame-src https://uday.prossimatech.com https://uday.prossimatech.com"
   }
 }

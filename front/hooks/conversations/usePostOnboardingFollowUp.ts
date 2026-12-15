@@ -1,6 +1,6 @@
 import { useSendNotification } from "@app/hooks/useNotification";
 import { clientFetch } from "@app/lib/egress/client";
-import datadogLogger from "@app/logger/datadogLogger";
+import clientLogger from "@app/logger/clientLogger";
 import { useCallback } from "react";
 
 export function usePostOnboardingFollowUp({
@@ -33,7 +33,7 @@ export function usePostOnboardingFollowUp({
 
         return true;
       } catch (error) {
-        datadogLogger.error("Error posting onboarding follow-up", {
+        clientLogger.error("Error posting onboarding follow-up", {
           error,
           workspaceId,
           conversationId,

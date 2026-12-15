@@ -15,7 +15,6 @@
   "dependencies": {
     "@contentful/rich-text-react-renderer": "^16.1.6",
     "@contentful/rich-text-types": "^17.2.5",
-    "@datadog/browser-logs": "^6.13.0",
     "@uday-tt/sparkle": "^0.7.7",
     "@hookform/resolvers": "^3.3.4",
     "@marsidev/react-turnstile": "^1.5.2",

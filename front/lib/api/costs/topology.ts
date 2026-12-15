@@ -300,15 +300,6 @@ export const TOPOLOGY_NODES: readonly TopologyNode[] = [
     consolePath: ECS_SERVICE_CONSOLE_PATH,
     extraAlarmKeys: ["egress-proxy-tg-unhealthy"],
   }),
-  ecsNode({
-    ecsService: "datadog-agent",
-    label: "datadog-agent",
-    sublabel: "scaled to zero",
-    column: 2,
-    row: 5,
-    description: "Monitoring agent kept defined but not running.",
-    consolePath: ECS_SERVICE_CONSOLE_PATH,
-  }),
 
   // ── External services ─────────────────────────────────────────────────────
   ...(

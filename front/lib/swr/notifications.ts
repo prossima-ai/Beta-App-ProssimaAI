@@ -1,6 +1,6 @@
 import { useNovuClient } from "@app/hooks/useNovuClient";
 import { useSWRWithDefaults } from "@app/lib/swr/swr";
-import datadogLogger from "@app/logger/datadogLogger";
+import clientLogger from "@app/logger/clientLogger";
 import { CONVERSATION_UNREAD_TRIGGER_ID } from "@app/types/notification_preferences";
 import { normalizeError } from "@app/types/shared/utils/error_utils";
 import type { LightWorkspaceType } from "@app/types/user";
@@ -38,7 +38,7 @@ export function useConversationNotificationPreferences({
         preferences = await novuClient.preferences.list();
       } catch (err) {
         const normalizedError = normalizeError(err);
-        datadogLogger.error(
+        clientLogger.error(
           {
             code: NOVU_REQUEST_ERROR_CODE,
             ownerId: owner.sId,
@@ -50,7 +50,7 @@ export function useConversationNotificationPreferences({
       }
 
       if (preferences.error) {
-        datadogLogger.error(
+        clientLogger.error(
           {
             code: NOVU_SESSION_ERROR_CODE,
             ownerId: owner.sId,
@@ -72,7 +72,7 @@ export function useConversationNotificationPreferences({
           .map((preference) => preference.workflow?.identifier)
           .filter((identifier): identifier is string => Boolean(identifier));
 
-        datadogLogger.error(
+        clientLogger.error(
           {
             code: MISSING_WORKFLOW_ERROR_CODE,
             ownerId: owner.sId,

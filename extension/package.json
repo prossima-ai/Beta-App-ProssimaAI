@@ -53,7 +53,6 @@
     "zip-webpack-plugin": "^4.0.1"
   },
   "dependencies": {
-    "@datadog/browser-logs": "^6.13.0",
     "@mixmark-io/domino": "^2.2.0",
     "@uday-tt/sparkle": "^0.7.7",
     "@frontapp/plugin-sdk": "^1.8.1",
