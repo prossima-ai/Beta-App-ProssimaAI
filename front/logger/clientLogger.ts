@@ -47,9 +47,7 @@ type LogArg = LogContext | LogMessage;
  *
  * It writes to the browser console in development and does nothing in
  * production: there is no browser telemetry sink, and no third-party script is
- * loaded to provide one (the Datadog removal, #386). Production builds
- * therefore behave exactly as they did before that removal, when the logs
- * went to a service that was never initialized.
+ * loaded to provide one (the Datadog removal, #386).
  */
 function makeLogger(baseBindings?: LogContext) {
   const call = (level: Level, arg1?: LogArg, arg2?: LogArg) => {

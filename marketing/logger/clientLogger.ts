@@ -1,12 +1,10 @@
 // Keep the exported Logger type for compatibility with existing imports.
 export type { Logger } from "pino";
 
-// Pino-like levels we expose
 type Level = "trace" | "debug" | "info" | "warn" | "error";
 
 const IS_DEV = process.env.NODE_ENV === "development";
 
-// Type guard to check if value is a plain object (not null, not array)
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return (
     value !== null &&
@@ -16,16 +14,11 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   );
 }
 
-// Normalize arguments to match how pino is used in the codebase:
-// - pino style: logger.info({ ctx }, "message")
-// - also seen:  logger.info("message", { ctx })
-// - minimal:    logger.info("message")
 function toMessageAndContext(
   arg1?: LogArg,
   arg2?: LogArg
 ): { message?: LogMessage; context?: LogContext } {
   if (typeof arg1 === "string") {
-    // Handle: logger.error("message", error) or logger.error("message", context)
     const message = arg1;
     const context = isPlainObject(arg2) ? arg2 : undefined;
     return { message, context };
@@ -40,16 +33,10 @@ type LogMessage = string;
 type LogArg = LogContext | LogMessage;
 
 /**
- * Browser-side logger with the same call shape as the server's pino logger,
- * so code shared between the server, the SPA and the browser extension logs
- * the same way everywhere (the extension bundles resolve `@app/logger/logger`
- * to this file).
- *
+ * Browser-side logger with the same call shape as the server's pino logger.
  * It writes to the browser console in development and does nothing in
- * production: there is no browser telemetry sink, and no third-party script is
- * loaded to provide one (the Datadog removal, #386). Production builds
- * therefore behave exactly as they did before that removal, when the logs
- * went to a service that was never initialized.
+ * production: there is no browser telemetry sink, and no third-party script
+ * is loaded to provide one (the Datadog removal, #386).
  */
 function makeLogger(baseBindings?: LogContext) {
   const call = (level: Level, arg1?: LogArg, arg2?: LogArg) => {
@@ -58,12 +45,9 @@ function makeLogger(baseBindings?: LogContext) {
     }
     const { message, context } = toMessageAndContext(arg1, arg2);
 
-    // Merge child bindings with per-call context
     const mergedContext = {
-      // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
-      ...(baseBindings || {}),
-      // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
-      ...(context || {}),
+      ...(baseBindings ?? {}),
+      ...(context ?? {}),
     };
 
     try {
@@ -89,10 +73,8 @@ function makeLogger(baseBindings?: LogContext) {
     warn: (a?: LogArg, b?: LogArg) => call("warn", a, b),
     error: (a?: LogArg, b?: LogArg) => call("error", a, b),
 
-    // Pino-like child logger to bind persistent context
     child: (bindings?: LogContext) =>
-      // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
-      makeLogger({ ...(baseBindings || {}), ...(bindings || {}) }),
+      makeLogger({ ...(baseBindings ?? {}), ...(bindings ?? {}) }),
   };
 }
 

@@ -64,9 +64,6 @@ export const ALLOWED_HEADERS = [
   // Marketing site (academy quiz/progress endpoints).
   "x-academy-browser-id",
   "x-csrf-token",
-  // W3C trace-context headers.
-  "traceparent",
-  "tracestate",
 ] as const;
 type AllowedHeaderType = (typeof ALLOWED_HEADERS)[number];
 

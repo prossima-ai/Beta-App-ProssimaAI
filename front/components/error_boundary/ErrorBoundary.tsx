@@ -23,7 +23,9 @@ export class ErrorBoundary extends React.Component<
   }
 
   componentDidCatch(error: Error) {
-    // There is no browser telemetry sink: the console is the only record of it.
+    // Deliberately `console.error` rather than the client logger (GEN8): the
+    // logger is silent in production, and with no browser telemetry sink the
+    // console is the only record of an uncaught client-side error.
     console.error("Uncaught client side error: ", error);
   }
 

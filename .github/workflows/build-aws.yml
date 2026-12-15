@@ -151,10 +151,10 @@ jobs:
       fail-fast: false # one image failing must not abort the others
     # Job-level secrets shared across both build steps (and any future step).
     # Hoisted so the depot creds don't need repeating per step and the
-    # observability/license keys (parity with the GCP path's action.yml inputs)
-    # are visible to the build-arg assembly below. The DD_*_API_KEY /
-    # VIRTUOSO_LICENSE_KEY values come from repo secrets (same names used by
-    # deploy.yml, build-canary-image.yml, deploy-spa.yaml).
+    # license key (parity with the GCP path's action.yml inputs) is visible
+    # to the build-arg assembly below. The VIRTUOSO_LICENSE_KEY value comes
+    # from a repo secret (same name used by deploy.yml,
+    # build-canary-image.yml, deploy-spa.yaml).
     env:
       DEPOT_TOKEN: ${{ secrets.DEPOT_PROJECT_TOKEN }}
       DEPOT_PROJECT_ID: ${{ secrets.DEPOT_PROJECT_ID }}
