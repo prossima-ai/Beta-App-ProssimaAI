@@ -209,21 +209,6 @@ resource "aws_cloudwatch_log_group" "temporal_firelens" {
   })
 }
 
-# INERT REMNANT of the temporal FireLens/Datadog stack (wave 1): nothing
-# reads this secret since #388 reverted the task def; #389 destroys it.
-# ZERO versions in Terraform - the operator populated it via
-# scripts/populate_d2_secrets.sh (the temporal-datadog family; that populate
-# family is removed with the revert).
-resource "aws_secretsmanager_secret" "temporal_datadog" {
-  name        = "${local.name_prefix}-secret-temporal-datadog"
-  description = "Temporal Datadog API key (JSON, operator-populated via scripts/populate_d2_secrets.sh). Never versioned in Terraform."
-
-  tags = merge(local.common_tags, {
-    Name  = "${local.name_prefix}-secret-temporal-datadog"
-    Phase = "C"
-  })
-}
-
 # (5) Execution role: exactly what the task needs - write its logs, read the
 # RDS-managed master secret. No ECR pull (public Docker Hub image via NAT).
 # D2's app execution role is separate (it needs ECR + the full secret set).

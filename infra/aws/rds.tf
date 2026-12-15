@@ -130,16 +130,6 @@ resource "aws_security_group" "rds" {
     security_groups = [aws_security_group.d2_app_task.id]
   }
 
-  # DBM (spec #283): the dedicated datadog-agent monitoring task - 5432 only,
-  # no other widening.
-  ingress {
-    description     = "Postgres from the DBM datadog-agent task SG"
-    from_port       = 5432
-    to_port         = 5432
-    protocol        = "tcp"
-    security_groups = [aws_security_group.datadog_agent.id]
-  }
-
   # cost-400 Phase 2 (2026-12-14): the Temporal server's two databases
   # (temporal + temporal_visibility) moved onto this instance - see
   # temporal.tf. The server connects with TLS (this instance requires it:

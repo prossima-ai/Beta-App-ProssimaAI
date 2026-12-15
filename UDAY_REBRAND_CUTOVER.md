@@ -68,7 +68,7 @@ precondition).
 ## Step 5 — gate + roll ALL services
 
 `deploy_gate.sh deploy core oauth connectors connectors-workers tika
-litellm web-session egress-proxy front-api front-workers datadog-agent`
+litellm web-session egress-proxy front-api front-workers`
 (the complete KNOWN_SERVICES list). There is NO front-sse service in this
 fork — the upstream Danger rule fires on shared code paths but this
 deployment serves SSE from front-api/front-workers. The gate boots

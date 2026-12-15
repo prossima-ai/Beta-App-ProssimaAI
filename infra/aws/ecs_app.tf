@@ -149,29 +149,6 @@ locals {
       # NOT here: it is per-call caller data (the agent asks the user), never
       # deployment config.
     }
-    # D8 remnant: the shared Datadog API key secret. Post-#387 only the
-    # datadog-agent stack reads it (the app families' log_routers and tracer
-    # injections are gone); #389 destroys this entry with that stack. Same
-    # shell/no-version contract; populated from the SAME DD_API_KEY source
-    # value as the temporal family's secret (temporal.tf keeps its own - it
-    # predates this one; rotation updates BOTH via one populate run).
-    datadog = {
-      name = "${local.name_prefix}-secret-datadog"
-      # DD_API_KEY
-    }
-    # DBM (spec #283): the datadog DB monitoring user's passwords, ONE key
-    # per RDS instance (app primary + temporal). Deliberately NOT keys on
-    # the shared `datadog` secret above: historically that payload was read
-    # by every family's log_router execution role, so a DB password there
-    # would hand DB credentials to every family. This secret is read only by
-    # the dedicated datadog-agent monitoring task (T6; #389 destroys both);
-    # the keys are OPTIONAL in the populate script until that task-def
-    # secrets block lands (the contract test enforces REQUIRED-ness from
-    # that point).
-    datadog-db = {
-      name = "${local.name_prefix}-secret-datadog-db"
-      # DATADOG_DB_APP_PASSWORD, DATADOG_DB_TEMPORAL_PASSWORD
-    }
     # E6 (#26): the egress proxy's ONE app secret - the SAME source value as
     # the front family's EGRESS_PROXY_JWT_SECRET (one operator-held value in
     # .env.aws-prod-d2.local feeds both payload keys, the
@@ -597,16 +574,6 @@ locals {
       log_groups = ["/aws/ecs/${local.name_prefix}-web-session"]
       secrets    = ["web-session"]
     }
-    # DBM (spec #283): the monitoring agent family - the datadog-db secret
-    # for the DBM check passwords + the shared datadog secret for the agent's
-    # OWN DD_API_KEY (no log_router on this family - the agent's logs go
-    # plain awslogs via the execution role's WriteOwnLogs - but the agent
-    # process itself cannot ship a byte to Datadog without the key).
-    datadog-agent = {
-      images     = ["uday/datadog-agent"]
-      log_groups = ["/aws/ecs/${local.name_prefix}-datadog-agent"]
-      secrets    = ["datadog-db", "datadog"]
-    }
     # E6 (#26): the egress proxy - own image + ONE app secret (the shared JWT
     # secret, same source value as the front family's).
     egress-proxy = {
@@ -638,10 +605,8 @@ resource "aws_iam_role_policy" "d2_execution" {
   policy = jsonencode({
     Version = "2012-10-17"
     # The secret statement is appended ONLY for families that inject at least
-    # one (secrets != []). Post-#387 the app families read only their own app
-    # secrets (no shared datadog grant); tika reads NONE - plain awslogs
-    # needs no secret grant. The datadog-agent family keeps its grants until
-    # #389 destroys that stack.
+    # one (secrets != []). Every family reads only its own app secrets; tika
+    # reads NONE - plain awslogs needs no secret grant.
     Statement = concat(
       [
         {
@@ -985,10 +950,9 @@ locals {
 # (4b) Application logging - plain awslogs to the family's MANAGED
 # CloudWatch group: the pre-D8 shape, restored by the Datadog removal
 # (#386/#387). App stdout lands in the family group under the family
-# stream prefix; the D8 firelens/ router streams (and datadog-agent/
-# streams on the agent families) stop growing once every family has
-# rolled. The groups themselves are managed resources, unchanged - only
-# the destination of app stdout moves back into them.
+# stream prefix; the D8 firelens/ router streams stop growing once every
+# family has rolled. The groups themselves are managed resources,
+# unchanged - only the destination of app stdout moves back into them.
 locals {
   # Stream-prefix overrides carried over from the pre-D8 task defs: the two
   # worker variants logged as "workers"; every other family under its own

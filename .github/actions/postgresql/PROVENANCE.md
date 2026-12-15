@@ -63,10 +63,10 @@ None so far.
 
 As of the commit above; the copy is verbatim.
 
-- `Dockerfile` uses the floating major tag `FROM docker:27`. Three of this
+- `Dockerfile` uses the floating major tag `FROM docker:27`. Two of this
   repo's images pin their third-party base by digest
-  (`dockerfiles/tika.Dockerfile:19`, `dockerfiles/datadog-agent.Dockerfile:28`,
-  `dockerfiles/litellm.Dockerfile:16`); the rest use tags.
+  (`dockerfiles/tika.Dockerfile:19`, `dockerfiles/litellm.Dockerfile:16`);
+  the rest use tags.
   Left floating to keep the copy verbatim; tolerable for a CI-only image that
   is rebuilt on every run. Pin by digest if that ever changes, and record it
   under "Local changes".
