@@ -344,12 +344,12 @@ export default defineConfig(({ mode }) => {
           find: "@app/lib/platform",
           replacement: path.resolve(__dirname, "src/lib/platform.tsx"),
         },
-        // Logger: redirect server-side pino logger to browser-safe Datadog logger
+        // Logger: the server-side pino logger becomes the browser-safe console logger
         {
           find: "@app/logger/logger",
           replacement: path.resolve(
             __dirname,
-            "../front/logger/datadogLogger.ts"
+            "../front/logger/clientLogger.ts"
           ),
         },
         // @app alias for front internal imports

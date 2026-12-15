@@ -9,7 +9,7 @@ import type {
 } from "@app/lib/actions/mcp_internal_actions/events";
 import { clientFetch } from "@app/lib/egress/client";
 import { getErrorFromResponse } from "@app/lib/swr/swr";
-import datadogLogger from "@app/logger/datadogLogger";
+import clientLogger from "@app/logger/clientLogger";
 import type {
   PostSandboxFunctionInvocationRequestBody,
   PostSandboxFunctionInvocationResponseBody,
@@ -103,7 +103,7 @@ const sendErrorToIframe = (
 ) => {
   // Once handed over, the error belongs to Frame code and only comes back if the Frame reports it
   // itself, so log here to keep a trace of every failed call.
-  datadogLogger.info("Sandbox function call failed", {
+  clientLogger.info("Sandbox function call failed", {
     code: error.code,
     conversationId,
     errorMessage: error.message,
@@ -435,7 +435,7 @@ function useVisualizationDataHandler({
           break;
 
         case "setErrorMessage":
-          datadogLogger.info("Visualization error", {
+          clientLogger.info("Visualization error", {
             errorMessage: data.params.errorMessage,
             fileId: data.params.fileId,
             isInteractiveContent: data.params.isInteractiveContent,

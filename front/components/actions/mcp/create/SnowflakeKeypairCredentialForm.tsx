@@ -1,7 +1,7 @@
 import type { StaticCredentialFormHandle } from "@app/components/actions/mcp/MCPServerAuthConnection";
 import { useSendNotification } from "@app/hooks/useNotification";
 import { clientFetch } from "@app/lib/egress/client";
-import datadogLogger from "@app/logger/datadogLogger";
+import clientLogger from "@app/logger/clientLogger";
 import type { PostCredentialsResponseBody } from "@app/types/api/oauth";
 import type { WithAPIErrorResponse } from "@app/types/error";
 import { isAPIErrorResponse } from "@app/types/error";
@@ -96,7 +96,7 @@ export const SnowflakeKeypairCredentialForm = forwardRef<
           title: "Failed to save Snowflake credentials",
           description: e.message,
         });
-        datadogLogger.error(
+        clientLogger.error(
           { workspaceId: owner.sId, err: e.message },
           "Snowflake keypair credential save failed: network error"
         );
@@ -113,7 +113,7 @@ export const SnowflakeKeypairCredentialForm = forwardRef<
           title: "Failed to save Snowflake credentials",
           description: `Unexpected response from server (status ${response.status}).`,
         });
-        datadogLogger.error(
+        clientLogger.error(
           {
             workspaceId: owner.sId,
             statusCode: response.status,
@@ -133,7 +133,7 @@ export const SnowflakeKeypairCredentialForm = forwardRef<
           title: "Failed to save Snowflake credentials",
           description,
         });
-        datadogLogger.error(
+        clientLogger.error(
           {
             workspaceId: owner.sId,
             statusCode: response.status,
@@ -173,7 +173,7 @@ export const SnowflakeKeypairCredentialForm = forwardRef<
             title: "Please check the Snowflake credentials",
             description,
           });
-          datadogLogger.warn(
+          clientLogger.warn(
             {
               workspaceId: owner.sId,
               invalidFields: Object.keys(errors),

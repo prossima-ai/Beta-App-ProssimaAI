@@ -5,7 +5,7 @@ import type {
 } from "@app/lib/api/assistant/conversation/skills";
 import { clientFetch } from "@app/lib/egress/client";
 import { emptyArray, useFetcher, useSWRWithDefaults } from "@app/lib/swr/swr";
-import datadogLogger from "@app/logger/datadogLogger";
+import clientLogger from "@app/logger/clientLogger";
 import { normalizeError } from "@app/types/shared/utils/error_utils";
 import { useCallback } from "react";
 import type { Fetcher } from "swr";
@@ -76,7 +76,7 @@ export function useAddDeleteConversationSkill({
         return result.success === true;
       } catch (err) {
         const error = normalizeError(err);
-        datadogLogger.error(
+        clientLogger.error(
           {
             error,
             conversationId,
@@ -124,7 +124,7 @@ export function useAddDeleteConversationSkill({
         return result.success === true;
       } catch (err) {
         const error = normalizeError(err);
-        datadogLogger.error(
+        clientLogger.error(
           {
             error,
             conversationId,

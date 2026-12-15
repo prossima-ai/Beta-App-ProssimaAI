@@ -1,6 +1,6 @@
 import type { AgentBuilderFormData } from "@app/components/agent_builder/AgentBuilderFormContext";
 import { splitInstructionsHtmlBlocks } from "@app/components/shared/utils";
-import datadogLogger from "@app/logger/datadogLogger";
+import clientLogger from "@app/logger/clientLogger";
 import type { AgentSuggestionType } from "@app/types/suggestions/agent_suggestion";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 
@@ -52,7 +52,7 @@ The response includes:
         markdownInstructions &&
         !instructionsHtml.replace(/<[^>]*>/g, "").trim()
       ) {
-        datadogLogger.error(
+        clientLogger.error(
           {
             instructionsHtmlLength: instructionsHtml.length,
             markdownInstructionsLength: markdownInstructions.length,

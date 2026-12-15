@@ -48,8 +48,6 @@ jobs:
         working-directory: extension
         env:
           NEXT_PUBLIC_VIRTUOSO_LICENSE_KEY: ${{ secrets.VIRTUOSO_LICENSE_KEY }}
-          DATADOG_CLIENT_TOKEN: ${{ secrets.DD_CLIENT_TOKEN }}
-          DATADOG_SERVICE: extension
           COMMIT_HASH: ${{ steps.short_sha.outputs.short_sha }}
         run: |
           set -a

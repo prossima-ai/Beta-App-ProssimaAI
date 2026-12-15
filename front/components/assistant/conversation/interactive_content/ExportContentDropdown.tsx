@@ -1,8 +1,8 @@
 import config from "@app/lib/api/config";
 import { useExportFrameAsPdf } from "@app/lib/swr/frames";
 import { useIsMobile } from "@app/lib/swr/useIsMobile";
+import clientLogger from "@app/logger/clientLogger";
 import type { LightWorkspaceType } from "@app/types/user";
-import { datadogLogs } from "@datadog/browser-logs";
 import {
   Button,
   Download01,
@@ -49,7 +49,7 @@ export function ExportContentDropdown({
     if (iframeRef.current?.contentWindow) {
       iframeRef.current.contentWindow.postMessage({ type: `EXPORT_PNG` }, "*");
     } else {
-      datadogLogs.logger.info(
+      clientLogger.info(
         "Failed to export content as PNG: No iframe content window found"
       );
     }

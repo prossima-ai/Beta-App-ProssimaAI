@@ -1,5 +1,5 @@
 import { clientFetch } from "@app/lib/egress/client";
-import datadogLogger from "@app/logger/datadogLogger";
+import clientLogger from "@app/logger/clientLogger";
 import { useCallback } from "react";
 
 export function useVisualizationRevert({
@@ -46,7 +46,7 @@ export function useVisualizationRevert({
 
         return true;
       } catch (error) {
-        datadogLogger.error({ error }, "Error sending revert message");
+        clientLogger.error({ error }, "Error sending revert message");
         return false;
       }
     },

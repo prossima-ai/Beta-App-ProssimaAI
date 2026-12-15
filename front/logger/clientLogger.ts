@@ -1,55 +1,5 @@
-import { datadogLogs } from "@datadog/browser-logs";
-
 // Keep the exported Logger type for compatibility with existing imports.
 export type { Logger } from "pino";
-
-// Benign error messages that should not be forwarded to Datadog.
-// - ResizeObserver: https://github.com/DataDog/browser-sdk/issues/1616
-// - "No activity within": EventSource polyfill heartbeat timeout (normal reconnection)
-export const IGNORED_LOG_MESSAGES = [
-  "ResizeObserver loop completed with undelivered notifications",
-  "ResizeObserver loop limit exceeded",
-  "No activity within",
-];
-
-interface InitDatadogLogsOptions {
-  clientToken: string;
-  service: string;
-  env?: string;
-  version?: string;
-  forwardConsoleLogs?: ("error" | "warn" | "info" | "debug" | "log")[];
-}
-
-/**
- * Shared Datadog Logs initialization used by front, front-spa, and extensions.
- */
-export function initDatadogLogs({
-  clientToken,
-  service,
-  env,
-  version,
-  forwardConsoleLogs,
-}: InitDatadogLogsOptions) {
-  datadogLogs.init({
-    clientToken,
-    site: "datadoghq.eu",
-    service,
-    env,
-    version,
-    forwardErrorsToLogs: true,
-    sessionSampleRate: 100,
-    forwardConsoleLogs,
-    beforeSend: (log) => {
-      if (
-        typeof log.message === "string" &&
-        IGNORED_LOG_MESSAGES.some((m) => log.message.includes(m))
-      ) {
-        return false;
-      }
-      return true;
-    },
-  });
-}
 
 // Pino-like levels we expose
 type Level = "trace" | "debug" | "info" | "warn" | "error";
@@ -89,8 +39,23 @@ type LogContext = Record<string, unknown>;
 type LogMessage = string;
 type LogArg = LogContext | LogMessage;
 
+/**
+ * Browser-side logger with the same call shape as the server's pino logger,
+ * so code shared between the server, the SPA and the browser extension logs
+ * the same way everywhere (the extension bundles resolve `@app/logger/logger`
+ * to this file).
+ *
+ * It writes to the browser console in development and does nothing in
+ * production: there is no browser telemetry sink, and no third-party script is
+ * loaded to provide one (the Datadog removal, #386). Production builds
+ * therefore behave exactly as they did before that removal, when the logs
+ * went to a service that was never initialized.
+ */
 function makeLogger(baseBindings?: LogContext) {
   const call = (level: Level, arg1?: LogArg, arg2?: LogArg) => {
+    if (!IS_DEV) {
+      return;
+    }
     const { message, context } = toMessageAndContext(arg1, arg2);
 
     // Merge child bindings with per-call context
@@ -102,28 +67,18 @@ function makeLogger(baseBindings?: LogContext) {
     };
 
     try {
-      if (IS_DEV) {
-        // In dev, log to the browser console.
-        const consoleLevel =
-          level === "trace" || level === "debug" ? "debug" : level;
-        const hasCtx = Object.keys(mergedContext).length > 0;
-        if (hasCtx && message !== undefined) {
-          console[consoleLevel](message, mergedContext);
-        } else if (hasCtx) {
-          console[consoleLevel](mergedContext);
-        } else if (message !== undefined) {
-          console[consoleLevel](message);
-        }
-        return;
+      const consoleLevel =
+        level === "trace" || level === "debug" ? "debug" : level;
+      const hasCtx = Object.keys(mergedContext).length > 0;
+      if (hasCtx && message !== undefined) {
+        console[consoleLevel](message, mergedContext);
+      } else if (hasCtx) {
+        console[consoleLevel](mergedContext);
+      } else if (message !== undefined) {
+        console[consoleLevel](message);
       }
-      // In non-dev, forward to Datadog. Datadog supports: debug, info, warn, error. Map trace->debug.
-      const ddLevel = level === "trace" ? "debug" : level;
-      datadogLogs.logger[ddLevel](
-        message ?? "",
-        Object.keys(mergedContext).length ? mergedContext : undefined
-      );
     } catch {
-      // Fail-safe: avoid throwing if the logging backend is not ready.
+      // Fail-safe: logging must never break the caller.
     }
   };
 
@@ -141,5 +96,5 @@ function makeLogger(baseBindings?: LogContext) {
   };
 }
 
-const datadogLogger = makeLogger();
-export default datadogLogger;
+const clientLogger = makeLogger();
+export default clientLogger;

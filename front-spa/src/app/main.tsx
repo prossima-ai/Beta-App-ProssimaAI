@@ -4,13 +4,8 @@ import "@uday-tt/front/styles/global.css";
 import "@spa/index.css";
 
 import App from "@spa/app/App";
-import { initDatadogForSpa, initDatadogRUM } from "@spa/lib/initDatadog";
 import React from "react";
 import ReactDOM from "react-dom/client";
-
-// Initialize Datadog before rendering
-initDatadogForSpa();
-initDatadogRUM();
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

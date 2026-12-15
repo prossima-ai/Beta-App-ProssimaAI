@@ -106,7 +106,7 @@ export const getConfig = ({ env }: { env: Environment }) => {
         "@extension": path.resolve(__dirname, "../../"),
         "@app/logger/logger": path.resolve(
           __dirname,
-          "../../../front/logger/datadogLogger.ts"
+          "../../../front/logger/clientLogger.ts"
         ),
         "@app/lib/platform": path.resolve(__dirname, "../../shared/platform"),
         "@app": path.resolve(__dirname, "../../../front"),
@@ -146,8 +146,6 @@ export const getConfig = ({ env }: { env: Environment }) => {
       new webpack.EnvironmentPlugin({
         BUILD_DATE: process.env.COMMIT_HASH || Math.floor(Date.now() / 1000),
         COMMIT_HASH: process.env.COMMIT_HASH || getCommitHash(),
-        DATADOG_CLIENT_TOKEN: process.env.DATADOG_CLIENT_TOKEN || "",
-        DATADOG_ENV: isDevelopment ? "dev" : "prod",
         UDAY_EXTENSION_VERSION: `front-${version}`,
         NEXT_PUBLIC_UDAY_APP_URL: process.env.NEXT_PUBLIC_UDAY_APP_URL || "",
         NEXT_PUBLIC_UDAY_API_URL: process.env.NEXT_PUBLIC_UDAY_API_URL || "",

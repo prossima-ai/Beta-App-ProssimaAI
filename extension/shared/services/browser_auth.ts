@@ -1,7 +1,6 @@
 import logger from "@app/logger/logger";
 import type { Result } from "@app/types/shared/result";
 import { Err, Ok } from "@app/types/shared/result";
-import { datadogLogs } from "@datadog/browser-logs";
 import {
   sendAuthMessage,
   sendRefreshTokenMessage,
@@ -101,11 +100,6 @@ export class ChromeFirefoxAuthService extends AuthService {
       logger.error({ err: error }, "Logout failed: Unknown error.");
       return false;
     } finally {
-      datadogLogs.clearUser();
-      datadogLogs.setGlobalContext({
-        extensionVersion: process.env.UDAY_EXTENSION_VERSION,
-        commitHash: process.env.COMMIT_HASH,
-      });
       await this.storage.clear();
     }
   }

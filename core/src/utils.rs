@@ -273,11 +273,9 @@ pub struct ReadyStatus {
 
 /// Structured emission for every readiness probe (D3 follow-up #134):
 /// duration + outcome (`ok` | `error` | `timeout`) per dependency,
-/// service-tagged. core and oauth run WITHOUT a datadog-agent sidecar
-/// (D8 gave them logs-only datadog), so the sink is this stable structured
-/// log line — the CloudWatch Logs Insights query in `infra/aws/README.md`
-/// ("Readiness probe trends") charts it. connectors mirrors the same
-/// contract through its StatsD client (it HAS the sidecar).
+/// service-tagged. The sink is this stable structured log line — the
+/// CloudWatch Logs Insights query in `infra/aws/README.md`
+/// ("Readiness probe trends") charts it.
 pub fn emit_readiness_probe(
     service: &'static str,
     dependency: &'static str,

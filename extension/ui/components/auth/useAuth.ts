@@ -4,7 +4,6 @@ import { clientFetch } from "@app/lib/egress/client";
 import logger from "@app/logger/logger";
 import type { WhitelistableFeature } from "@app/types/shared/feature_flags";
 import type { UserTypeWithWorkspaces, WorkspaceType } from "@app/types/user";
-import { datadogLogs } from "@datadog/browser-logs";
 import { usePlatform } from "@extension/shared/context/PlatformContext";
 import type { StoredTokens } from "@extension/shared/services/auth";
 import {
@@ -159,10 +158,6 @@ export const useAuthHook = () => {
           const data = await res.json();
           const fetchedUser = data.user as UserTypeWithWorkspaces;
           setUser(fetchedUser);
-          datadogLogs.setUser({
-            id: fetchedUser.sId,
-            email: fetchedUser.email,
-          });
 
           const ws = fetchedUser.selectedWorkspace
             ? fetchedUser.workspaces.find(
@@ -171,7 +166,6 @@ export const useAuthHook = () => {
             : fetchedUser.workspaces[0];
           setWorkspace(ws);
           if (ws) {
-            datadogLogs.setGlobalContextProperty("workspaceId", ws.sId);
             await platform.storage.set("selectedWorkspace", ws.sId);
           }
         }

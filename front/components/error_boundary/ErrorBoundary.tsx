@@ -23,7 +23,7 @@ export class ErrorBoundary extends React.Component<
   }
 
   componentDidCatch(error: Error) {
-    // This will send an error to Datadog RUM + logs so no need to manually log it
+    // There is no browser telemetry sink: the console is the only record of it.
     console.error("Uncaught client side error: ", error);
   }
 

@@ -26,7 +26,7 @@ import {
   useWebhookSourcesWithViews,
 } from "@app/lib/swr/webhook_source";
 import { normalizeWebhookIcon } from "@app/lib/webhook_source";
-import datadogLogger from "@app/logger/datadogLogger";
+import clientLogger from "@app/logger/clientLogger";
 import type { RequireAtLeastOne } from "@app/types/shared/typescipt_utils";
 import { asDisplayName } from "@app/types/shared/utils/string_utils";
 import type {
@@ -374,7 +374,7 @@ function WebhookSourceSheetContent({
                 ? error.message
                 : "An error occurred while saving changes.",
           });
-          datadogLogger.error(
+          clientLogger.error(
             {
               error: error instanceof Error ? error.message : String(error),
               webhookSourceViewId: systemView.sId,
@@ -394,7 +394,7 @@ function WebhookSourceSheetContent({
 
         const details =
           errorEntries.length > 0 ? `Invalid: ${errorDetails}` : undefined;
-        datadogLogger.error(
+        clientLogger.error(
           {
             fields: errorEntries.map(([key]) => key),
             errors: errors,

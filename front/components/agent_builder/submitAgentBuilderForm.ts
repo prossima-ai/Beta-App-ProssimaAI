@@ -22,7 +22,7 @@ import {
   trackEvent,
 } from "@app/lib/tracking";
 import { concurrentExecutor } from "@app/lib/utils/async_utils";
-import datadogLogger from "@app/logger/datadogLogger";
+import clientLogger from "@app/logger/clientLogger";
 import type {
   DataSourcesConfigurationsCodecType,
   PostOrPatchAgentConfigurationRequestBody,
@@ -108,7 +108,7 @@ async function processTableSelection(
           (node) => !excludedIds.has(node.internalId)
         );
       } catch (error) {
-        datadogLogger.error(
+        clientLogger.error(
           {
             workspaceId: owner.sId,
             dataSourceViewId: dataSourceView.sId,
@@ -158,7 +158,7 @@ async function processTableSelection(
           });
         }
       } catch (error) {
-        datadogLogger.error(
+        clientLogger.error(
           {
             workspaceId: owner.sId,
             dataSourceViewId: dataSourceView.sId,
@@ -280,7 +280,7 @@ async function processTriggers({
 
     if (!deleteRes.ok) {
       const error = await deleteRes.json();
-      datadogLogger.error(
+      clientLogger.error(
         {
           workspaceId: owner.sId,
           agentConfigurationId,
@@ -319,7 +319,7 @@ async function processTriggers({
 
     if (!updateRes.ok) {
       const error = await updateRes.json();
-      datadogLogger.error(
+      clientLogger.error(
         {
           workspaceId: owner.sId,
           agentConfigurationId,
@@ -350,7 +350,7 @@ async function processTriggers({
 
     if (!createRes.ok) {
       const error = await createRes.json();
-      datadogLogger.error(
+      clientLogger.error(
         {
           workspaceId: owner.sId,
           agentConfigurationId,
@@ -445,7 +445,7 @@ export async function submitAgentBuilderForm({
       { concurrency: 3 }
     );
   } catch (error) {
-    datadogLogger.error(
+    clientLogger.error(
       {
         workspaceId: owner.sId,
         agentConfigurationId,
@@ -505,7 +505,7 @@ export async function submitAgentBuilderForm({
     if (!response.ok) {
       try {
         const error = await response.json();
-        datadogLogger.error(
+        clientLogger.error(
           {
             workspaceId: owner.sId,
             agentConfigurationId,
@@ -521,7 +521,7 @@ export async function submitAgentBuilderForm({
           new Error(error.error?.message || "Failed to save agent")
         );
       } catch {
-        datadogLogger.error(
+        clientLogger.error(
           {
             workspaceId: owner.sId,
             agentConfigurationId,
@@ -598,7 +598,7 @@ export async function submitAgentBuilderForm({
           const errorBody = await slackLinkRes.json();
 
           if (errorBody?.error?.type === "connector_operation_in_progress") {
-            datadogLogger.info(
+            clientLogger.info(
               {
                 workspaceId: owner.sId,
                 agentConfigurationId: agentConfiguration.sId,
@@ -622,7 +622,7 @@ export async function submitAgentBuilderForm({
           // If we can't parse the error, fall through to generic error
         }
 
-        datadogLogger.error(
+        clientLogger.error(
           {
             workspaceId: owner.sId,
             agentConfigurationId: agentConfiguration.sId,
@@ -651,7 +651,7 @@ export async function submitAgentBuilderForm({
 
     return new Ok(agentConfiguration);
   } catch (error) {
-    datadogLogger.error(
+    clientLogger.error(
       {
         workspaceId: owner.sId,
         agentConfigurationId,

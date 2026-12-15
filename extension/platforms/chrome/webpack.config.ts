@@ -48,12 +48,6 @@ export const getConfig = async ({
   );
   const version = packageJson.version;
 
-  if (!isDevelopment && !process.env.DATADOG_CLIENT_TOKEN) {
-    throw new Error(
-      "❌ DATADOG_CLIENT_TOKEN=[Chrome extension logs collection token] must be set when building for production or release.\n" +
-        "The token can be found on https://app.datadoghq.eu/organization-settings/client-tokens"
-    );
-  }
   const baseManifestPath = resolvePath("./manifests/manifest.base.json");
   const envManifestPath = resolvePath(`./manifests/manifest.${env}.json`);
 
@@ -109,7 +103,7 @@ export const getConfig = async ({
         "@extension": path.resolve(__dirname, "../../"),
         "@app/logger/logger": path.resolve(
           __dirname,
-          "../../../front/logger/datadogLogger.ts"
+          "../../../front/logger/clientLogger.ts"
         ),
         "@app/lib/platform": path.resolve(__dirname, "../../shared/platform"),
         "@app": path.resolve(__dirname, "../../../front"),
@@ -197,8 +191,6 @@ export const getConfig = async ({
       new webpack.EnvironmentPlugin({
         BUILD_DATE: process.env.COMMIT_HASH || Math.floor(Date.now() / 1000),
         COMMIT_HASH: process.env.COMMIT_HASH || getCommitHash(),
-        DATADOG_CLIENT_TOKEN: process.env.DATADOG_CLIENT_TOKEN || "",
-        DATADOG_ENV: isDevelopment ? "dev" : "prod",
         UDAY_EXTENSION_VERSION: `chrome-${version}`,
         NEXT_PUBLIC_UDAY_APP_URL: process.env.NEXT_PUBLIC_UDAY_APP_URL || "",
         NEXT_PUBLIC_UDAY_API_URL: process.env.NEXT_PUBLIC_UDAY_API_URL || "",
