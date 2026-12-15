@@ -1,7 +1,7 @@
 import { BUILD_DATE, COMMIT_HASH } from "@marketing/lib/commit-hash";
 import { clientFetch } from "@marketing/lib/egress/client";
 import { isNavigationLocked } from "@marketing/lib/navigation-lock";
-import datadogLogger from "@marketing/logger/datadogLogger";
+import clientLogger from "@marketing/logger/clientLogger";
 import config from "@marketing/lib/api/config";
 import { isAPIErrorResponse } from "@marketing/types/error";
 import { safeParseJSON } from "@marketing/types/shared/utils/json_utils";
@@ -28,7 +28,7 @@ const makeResHandler =
           nowMs - lastMs > FORCE_RELOAD_INTERVAL_MS) &&
         !isNavigationLocked();
       if (shouldReload) {
-        datadogLogger.info(
+        clientLogger.info(
           {
             commitHash: COMMIT_HASH,
             url: res.url,
@@ -45,7 +45,7 @@ const makeResHandler =
 
     if (res.status >= 300) {
       const errorText = await res.text();
-      datadogLogger.error(
+      clientLogger.error(
         {
           url: res.url,
           statusCode: res.status,

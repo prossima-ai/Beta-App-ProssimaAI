@@ -275,8 +275,8 @@ describe("computeFargateWeights", () => {
     const weights = computeFargateWeights({
       services: [
         ecsService({
-          serviceName: "prossima-prod-datadog-agent",
-          taskDefinition: definition("datadog-agent", 1),
+          serviceName: "prossima-prod-idle-worker",
+          taskDefinition: definition("idle-worker", 1),
           desiredCount: 0,
           runningCount: 0,
         }),
@@ -746,29 +746,15 @@ describe("buildArchitecture", () => {
   it("reports a service scaled to zero as inactive", () => {
     const architecture = buildArchitecture({
       ...base,
-      services: [
-        ...LIVE_SERVICES,
-        ecsService({
-          serviceName: "prossima-prod-datadog-agent",
-          taskDefinition: definition("datadog-agent", 1),
-          desiredCount: 0,
-          runningCount: 0,
-        }),
-      ],
-      taskDefinitions: [
-        ...LIVE_TASK_DEFINITIONS,
-        ecsTaskDefinition({
-          taskDefinition: definition("datadog-agent", 1),
-          family: "datadog-agent",
-          revision: 1,
-          cpuUnits: 256,
-          memoryMb: 512,
-        }),
-      ],
+      services: LIVE_SERVICES.map((service) =>
+        service.serviceName === "prossima-prod-web-session"
+          ? { ...service, desiredCount: 0, runningCount: 0 }
+          : service
+      ),
       alarms: [],
     });
 
-    expect(node(architecture, "datadog-agent")).toMatchObject({
+    expect(node(architecture, "web-session")).toMatchObject({
       state: "inactive",
       stateDetail: "Scaled to zero",
       usageMicroUsd: null,
@@ -793,7 +779,6 @@ describe("buildArchitecture", () => {
       "web-session",
       "tika",
       "egress-proxy",
-      "datadog-agent",
     ]);
     expect(node(architecture, "core")).toMatchObject({
       state: "unknown",

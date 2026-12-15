@@ -60,20 +60,12 @@ declare global {
   interface Window {
     gtag: (command: string, action: string, params: object) => void;
     dataLayer?: DataLayer[];
-    DD_RUM: {
-      clearUser: () => void;
-      onReady: (callback: () => void) => void;
-      setUser: (user: { id: string; name?: string; email?: string }) => void;
-      setGlobalContext: (context: { [key: string]: string }) => void;
-    };
   }
   interface ImportMeta {
     env?: {
       MODE?: string;
       VITE_BASE_PATH?: string;
       VITE_COMMIT_HASH?: string;
-      VITE_DATADOG_CLIENT_TOKEN?: string;
-      VITE_DATADOG_SERVICE?: string;
       VITE_UDAY_API_URL?: string;
       VITE_UDAY_API_URL_EU?: string;
       VITE_UDAY_API_URL_US?: string;

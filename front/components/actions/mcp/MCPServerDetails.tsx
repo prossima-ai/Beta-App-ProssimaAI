@@ -24,7 +24,7 @@ import {
   useMutateMCPServersViewsForAdmin,
 } from "@app/lib/swr/mcp_servers";
 import { useSpacesAsAdmin } from "@app/lib/swr/spaces";
-import datadogLogger from "@app/logger/datadogLogger";
+import clientLogger from "@app/logger/clientLogger";
 import type { WorkspaceType } from "@app/types/user";
 import { isAdmin } from "@app/types/user";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -376,7 +376,7 @@ export function MCPServerDetails({
                 ? error.message
                 : "An error occurred while saving changes.",
           });
-          datadogLogger.error(
+          clientLogger.error(
             {
               error: error instanceof Error ? error.message : String(error),
               serverViewId: mcpServerView.sId,
@@ -404,7 +404,7 @@ export function MCPServerDetails({
 
         const details =
           keys.length > 0 ? `Invalid: ${errorDetails}` : undefined;
-        datadogLogger.error(
+        clientLogger.error(
           {
             fields: keys,
             errors: errors,

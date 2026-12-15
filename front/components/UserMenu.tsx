@@ -31,7 +31,6 @@ import {
   isOnlyManager,
   isOnlyUser,
 } from "@app/types/user";
-import { datadogLogs } from "@datadog/browser-logs";
 import {
   Avatar,
   Beaker02,
@@ -426,10 +425,6 @@ export function UserMenu({
               // Clear all conversation drafts for this user.
               clearAllDraftsFromUser();
 
-              datadogLogs.clearUser();
-              window.DD_RUM?.onReady(() => {
-                window.DD_RUM?.clearUser();
-              });
               window.location.href = `${config.getApiBaseUrl()}/api/workos/logout`;
             }}
           />

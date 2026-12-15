@@ -1,4 +1,4 @@
-import datadogLogger from "@marketing/logger/datadogLogger";
+import clientLogger from "@marketing/logger/clientLogger";
 import type { NotificationType } from "@uday-tt/sparkle";
 import { useSendNotification as useSendNotificationWithoutLogging } from "@uday-tt/sparkle";
 import { useCallback } from "react";
@@ -9,7 +9,7 @@ export const useSendNotification = (disableLogging: boolean = false) => {
   return useCallback(
     (notification: NotificationType) => {
       if (notification.type === "error" && !disableLogging) {
-        datadogLogger.info(`UI error notification: ${notification.title}`, {
+        clientLogger.info(`UI error notification: ${notification.title}`, {
           notification,
         });
       }

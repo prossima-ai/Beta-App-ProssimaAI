@@ -2,7 +2,7 @@ import type { MCPFormData } from "@app/components/agent_builder/AgentBuilderForm
 import { getDefaultFormValues } from "@app/components/agent_builder/capabilities/mcp/utils/formDefaults";
 import type { BuilderAction } from "@app/components/shared/tools_picker/types";
 import type { MCPServerViewType } from "@app/lib/api/mcp";
-import datadogLogger from "@app/logger/datadogLogger";
+import clientLogger from "@app/logger/clientLogger";
 import type { UseFormReturn } from "react-hook-form";
 
 /**
@@ -55,7 +55,7 @@ export function createFormResetHandler(
         form.reset(getDefaultFormValues(null));
       }
     } catch (error) {
-      datadogLogger.warn({ err: error }, "Form reset error");
+      clientLogger.warn({ err: error }, "Form reset error");
       // Fallback: reset to default values
       form.reset(getDefaultFormValues(null));
     }

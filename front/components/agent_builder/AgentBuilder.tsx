@@ -59,7 +59,7 @@ import { useAgentConfigurationSkills } from "@app/lib/swr/skills";
 import { emptyArray, useFetcher } from "@app/lib/swr/swr";
 import { getConversationRoute } from "@app/lib/utils/router";
 import { removeParamFromRouter } from "@app/lib/utils/router_util";
-import datadogLogger from "@app/logger/datadogLogger";
+import clientLogger from "@app/logger/clientLogger";
 import type { EnabledModelConfigurationType } from "@app/types/api/assistant/models";
 import type { AgentConfigurationType } from "@app/types/assistant/agent";
 import type { TemplateInfo } from "@app/types/assistant/templates";
@@ -517,13 +517,13 @@ function AgentBuilderForm({
           const data = await response.json();
           setPendingAgentId(data.sId);
         } else {
-          datadogLogger.error(
+          clientLogger.error(
             { status: response.status },
             "[Agent builder] - Failed to create pending agent"
           );
         }
       } catch (error) {
-        datadogLogger.error(
+        clientLogger.error(
           { error: normalizeError(error) },
           "[Agent builder] - Failed to create pending agent"
         );
@@ -617,7 +617,7 @@ function AgentBuilderForm({
         });
       }
     } catch (error) {
-      datadogLogger.error("Unexpected error:", {
+      clientLogger.error("Unexpected error:", {
         error: normalizeError(error),
       });
     }
@@ -644,7 +644,7 @@ function AgentBuilderForm({
       return "Unknown error";
     };
     const errorMessage = getFirstErrorMessage(errors);
-    datadogLogger.error(
+    clientLogger.error(
       {
         errorMessage,
         agentConfigurationId: agentConfiguration?.sId,

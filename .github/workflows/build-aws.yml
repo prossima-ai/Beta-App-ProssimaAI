@@ -150,10 +150,10 @@ jobs:
       fail-fast: false # one image failing must not abort the others
     # Job-level secrets shared across both build steps (and any future step).
     # Hoisted so the depot creds don't need repeating per step and the
-    # observability/license keys (parity with the GCP path's action.yml inputs)
-    # are visible to the build-arg assembly below. The DD_*_API_KEY /
-    # VIRTUOSO_LICENSE_KEY values come from repo secrets (same names used by
-    # deploy.yml, build-canary-image.yml, deploy-spa.yaml).
+    # license key (parity with the GCP path's action.yml inputs) is visible
+    # to the build-arg assembly below. The VIRTUOSO_LICENSE_KEY value comes
+    # from a repo secret (same name used by deploy.yml,
+    # build-canary-image.yml, deploy-spa.yaml).
     env:
       DEPOT_TOKEN: ${{ secrets.DEPOT_PROJECT_TOKEN }}
       DEPOT_PROJECT_ID: ${{ secrets.DEPOT_PROJECT_ID }}
@@ -164,7 +164,6 @@ jobs:
       # once Depot billing is configured:
       #   gh variable set BUILD_ENGINE --body depot
       BUILD_ENGINE: ${{ vars.BUILD_ENGINE || 'depot' }}
-      DATADOG_CLIENT_TOKEN: ${{ secrets.DD_CLIENT_TOKEN }}
       VIRTUOSO_LICENSE_KEY: ${{ secrets.VIRTUOSO_LICENSE_KEY }}
 
     steps:
@@ -207,7 +206,7 @@ jobs:
       # ---- Build args from the per-env config (parity with build-image) ----
       # The GCP path reads .github/configs/<region>/.env.<env> for build args.
       # AWS v1 is single-region ap-southeast-2; reuse the prod config so build
-      # args (Datadog service name, etc.) stay identical. The file is
+      # args stay identical. The file is
       # region-agnostic for the args that matter at build time.
       - name: Read build args
         id: args
@@ -277,15 +276,9 @@ jobs:
             [[ -n "$key" ]] && BUILD_ARGS+=(--build-arg "${key}=${value}")
           done <<< "${{ steps.args.outputs.args }}"
 
-          # Production telemetry + license build-args (parity with the GCP
+          # Production license build-args (parity with the GCP
           # action.yml). Gated so an unset secret adds no flag rather
           # than passing an empty build-arg.
-          #
-          # NEXT_PUBLIC_DATADOG_SERVICE is set to the literal "front" for BOTH
-          # front targets, exactly as the GCP path does (action.yml uses
-          # $BASE_COMPONENT="front").
-          [[ -n "$DATADOG_CLIENT_TOKEN" ]] && BUILD_ARGS+=(--build-arg "NEXT_PUBLIC_DATADOG_CLIENT_TOKEN=${DATADOG_CLIENT_TOKEN}")
-          BUILD_ARGS+=(--build-arg "NEXT_PUBLIC_DATADOG_SERVICE=front")
           BUILD_ARGS+=(--build-arg "NEXT_PUBLIC_BUILD_DATE=$(date +%s)")
           [[ -n "$VIRTUOSO_LICENSE_KEY" ]] && BUILD_ARGS+=(--build-arg "NEXT_PUBLIC_VIRTUOSO_LICENSE_KEY=${VIRTUOSO_LICENSE_KEY}")
 

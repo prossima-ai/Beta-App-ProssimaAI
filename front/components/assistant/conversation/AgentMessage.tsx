@@ -71,7 +71,7 @@ import { extractFromString } from "@app/lib/mentions/format";
 import { useUnifiedAgentConfigurations } from "@app/lib/swr/assistants";
 import { getConversationRoute } from "@app/lib/utils/router";
 import { formatTimestring } from "@app/lib/utils/timestamps";
-import datadogLogger from "@app/logger/datadogLogger";
+import clientLogger from "@app/logger/clientLogger";
 import type { FetchConversationMessageResponseLight } from "@app/types/api/assistant/messages";
 import {
   canShowAgentConversationActions,
@@ -618,7 +618,7 @@ export function AgentMessage({
 
   async function handleCopyToClipboard() {
     if (agentMessage.content === null) {
-      datadogLogger.warn(
+      clientLogger.warn(
         {
           messageId: agentMessage.sId,
           conversationId,

@@ -3,7 +3,6 @@ import { WelcomeTourGuideProvider } from "@app/components/assistant/WelcomeTourG
 import { CommandPaletteProvider } from "@app/components/command_palette/CommandPaletteContext";
 import { DesktopNavigationProvider } from "@app/components/navigation/DesktopNavigationContext";
 import { useAppHeadSetup } from "@app/hooks/useAppHeadSetup";
-import { useDatadogLogs } from "@app/hooks/useDatadogLogs";
 import { useSetupNotifications } from "@app/hooks/useSetupNotifications";
 import { ClientTypeProvider } from "@app/lib/context/clientType";
 import type React from "react";
@@ -13,7 +12,6 @@ export default function AppRootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  useDatadogLogs();
   useSetupNotifications();
   useAppHeadSetup();
 
