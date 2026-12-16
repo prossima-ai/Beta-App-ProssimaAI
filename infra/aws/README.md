@@ -71,12 +71,15 @@ Phase D's ECS tasks pull from.
 - **Tag mutability** = `IMMUTABLE_WITH_EXCLUSION` (AWS provider v6): every tag
   is tamper-proof except the rolling `latest`, which is the only overwritable
   tag (re-pushed each main build).
-- **Lifecycle policy**: expire untagged images > 7 days, then keep the **8**
-  most recent images (any tag; 30 → 8 Oct 2026 #309 — 11 repos × 30 fat images
-  was 117GB). The catch-all count floor covers semver, `sha-…`, and bare-SHA
-  tags uniformly. CAVEAT (#249 class): ECS pins digests at task-def
-  registration; a def older than 8 newer pushes must be re-registered before
-  any relaunch.
+- **Lifecycle policy**: three rules in priority order — (1) images tagged
+  `keep-running-*` are never expired, (2) expire untagged images > 7 days,
+  (3) keep the **8** most recent images (any tag; 30 → 8 Oct 2026 #309 —
+  11 repos × 30 fat images was 117GB; the catch-all floor covers semver,
+  `sha-…`, and bare-SHA tags uniformly). Rule 1 is the #249 fix: ECS pins
+  digests at task-def registration, so push a `keep-running-<tag>` of the
+  digest BEFORE registering any revision that must outlive a few pushes —
+  without it the pin rides only rule 3's floor (~8 pushes at deploy cadence).
+  Live on the front pair since 2026-11-26; codified repo-wide in `ecr.tf`.
 - **GitHub OIDC build role** (`<prefix>-gha-build-aws`): assumable with no
   long-lived keys. The trust policy matches the exact OIDC `:sub` in the new
   immutable-ID format (`repo:<owner_id>@<repo_id>:ref:refs/heads/main`) and

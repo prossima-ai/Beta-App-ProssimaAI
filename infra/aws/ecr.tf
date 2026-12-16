@@ -104,15 +104,18 @@ resource "aws_ecr_registry_scanning_configuration" "main" {
   }
 }
 
-# Lifecycle policy: keep the last 8 images + expire untagged (>7d).
-# `latest` is re-pushed every main build so it is always under the 8-tag floor.
+# Lifecycle policy, three rules in priority order:
+#   1. KEEP — images tagged keep-running-* are never expired (the #249 fix).
+#   2. Expire untagged images older than 7 days.
+#   3. Keep the 8 most recent images (any tag). `latest` is re-pushed every
+#      main build so it is always under this floor.
 # 30 -> 8 (#309, Oct 2026): 11 repos x 30 fat images = 117GB of ECR storage
-# for images nothing ever pulls again. Running tasks are digest-pinned INSIDE
-# the keep-8 floor, but that is not an absolute guarantee — the #249 class
-# (ECS pins a digest at registration; a lifecycle-pruned blob = CannotPull on
-# the next launch) means a task def older than 8 newer pushes must be
-# re-registered before any relaunch. At deploy cadence that is ~2 days of
-# coverage; the #249 tripwire ticket carries the systemic fix.
+# for images nothing ever pulls again. ECS still pins a digest at task-def
+# registration (#249 class: a lifecycle-pruned blob = CannotPull on the next
+# launch), so any revision that must outlive a few pushes rides rule 1:
+# push a keep-running-<tag> of the digest BEFORE registering it. Without
+# that tag the pin is covered only by rule 3's floor — ~8 pushes (~2 days
+# at deploy cadence) of coverage, then the #249 outage class re-arms.
 locals {
   ecr_lifecycle_policy = jsonencode({
     rules = [
