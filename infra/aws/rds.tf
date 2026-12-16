@@ -81,7 +81,8 @@ resource "aws_db_parameter_group" "app" {
   # perpetual plan diff. The spelling is per parameter, not per type: the
   # booleans configured here echo numerically (AllowedValues `0,1`), but
   # track_wal_io_timing echoes `on` - check describe-db-parameters before
-  # adding one. A configured value that equals RDS's own leaves no user-level
+  # adding one. An omitted apply_method means `immediate` (the provider's
+  # default). A configured value that equals RDS's own leaves no user-level
   # entry in this PG and is echoed from the system / engine-default layer,
   # whose records ALL carry apply_method=pending-reboot whatever the GUC
   # (rds.force_ssl, track_activity_query_size and track_io_timing are echoed
