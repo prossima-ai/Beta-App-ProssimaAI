@@ -145,14 +145,15 @@ export const MCPServerViewsProvider = ({
 }: MCPServerViewsProviderProps) => {
   const { spaces, isSpacesLoading } = useSpacesContext();
 
+  // Default SWR revalidation (on mount and on focus) is load-bearing here: the
+  // cross-space views listing is cached across navigations by SWR, and with
+  // revalidation disabled a tool created after the first visit of this session
+  // would never show up in the builders' tools pickers.
   const {
     serverViews: mcpServerViews,
     isLoading,
     isError: isMCPServerViewsError,
-  } = useMCPServerViewsFromSpaces(owner, spaces, {
-    revalidateIfStale: false,
-    revalidateOnFocus: false,
-  });
+  } = useMCPServerViewsFromSpaces(owner, spaces);
 
   const sortedMCPServerViews = useMemo(
     () => mcpServerViews.sort(mcpServerViewSortingFn),
