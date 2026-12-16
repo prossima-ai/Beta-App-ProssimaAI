@@ -144,16 +144,8 @@ export function ViewDataSourceTable({
                   </PokeTableCell>
                 </PokeTableRow>
                 <PokeTableRow>
-                  <PokeTableCell>Logs</PokeTableCell>
+                  <PokeTableCell>Links</PokeTableCell>
                   <PokeTableCell>
-                    <LinkWrapper
-                      href={`https://app.datadoghq.eu/logs?query=%40connectorId%3A${dataSource.connectorId}`}
-                      target="_blank"
-                      className="text-sm text-highlight-400"
-                    >
-                      Datadog(connector)
-                    </LinkWrapper>{" "}
-                    /{" "}
                     <LinkWrapper
                       href={`https://cloud.temporal.io/namespaces/${temporalWorkspace}/${
                         isScheduleBased ? "schedules" : "workflows"
@@ -162,14 +154,6 @@ export function ViewDataSourceTable({
                       className="text-sm text-highlight-400"
                     >
                       Temporal
-                    </LinkWrapper>{" "}
-                    /{" "}
-                    <LinkWrapper
-                      href={`https://app.datadoghq.eu/logs?query=service%3Acore%20%40data_source_internal_id%3A${coreDataSource.data_source_internal_id}%20&agg_m=count&agg_m_source=base&agg_t=count&cols=host%2Cservice&fromUser=true&messageDisplay=inline&refresh_mode=sliding&storage=hot&stream_sort=desc&view=spans&viz=stream`}
-                      target="_blank"
-                      className="text-sm text-highlight-400"
-                    >
-                      Datadog(Qdrant)
                     </LinkWrapper>
                   </PokeTableCell>
                 </PokeTableRow>
@@ -529,24 +513,6 @@ function StuckActivitiesDialog({
                         color="warning"
                         label={`${activity.attempt} attempts`}
                         size="xs"
-                      />
-                    }
-                    action={
-                      <Button
-                        icon={LinkExternal01}
-                        variant="outline"
-                        href={
-                          "https://app.datadoghq.eu/logs?query=%40dd.env%3Aprod%20%40dd.service%3Aconnectors-worker" +
-                          `%20%40activityType%3A${encodeURIComponent(activity.activityType)}` +
-                          `%20%40workflowId%3A${encodeURIComponent(workflow.workflowId.replaceAll(":", "\\:"))}` +
-                          "&agg_m=count&agg_m_source=base&agg_t=count&cols=%40workflowId&" +
-                          "fromUser=true&messageDisplay=inline&refresh_mode=sliding&storage=hot&" +
-                          "stream_sort=time%2Cdesc&viz=stream"
-                        }
-                        size="xs"
-                        className="p-2"
-                        label="Logs"
-                        target="_blank"
                       />
                     }
                   >

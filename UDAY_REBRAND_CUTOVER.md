@@ -20,13 +20,14 @@ The four operator env backups committed and pushed in the rebrand branch's
 first commit (removed from the tip in 876d90c5, still in pushed history) are
 a real credential exposure — 146 unique key names including
 AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY, core/connectors/databases_store
-DATABASE_URIs (with passwords) and their read replicas, DD_API_KEY,
+DATABASE_URIs (with passwords) and their read replicas,
 E2B_API_KEY, EGRESS_PROXY_JWT_SECRET, WorkOS, GitHub App, Google Drive,
-Browserless, LiteLLM master, Datadog DB passwords. Full classified inventory:
+Browserless, LiteLLM master. Full classified inventory:
 `.scratch/uday-rename/SECRET_ROTATION.md` (untracked; recover the key-name
 list from history with `git show ee01caf:.env.aws-prod-backup-20261006` etc.)
 Rotate regardless of what happens with this PR, then audit CloudTrail /
-Datadog / WorkOS / GitHub logs for foreign use.
+WorkOS / GitHub logs for foreign use. (The removed observability vendor's
+keys are revoked rather than rotated — `infra/aws/DATADOG_REMOVAL_CLOSEOUT.md`.)
 
 ## Step 1 — populate secrets (DUAL-WRITE), BEFORE terraform
 

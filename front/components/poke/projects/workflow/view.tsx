@@ -150,32 +150,20 @@ function ViewProjectWorkflowTableContent({
             )}
           </PokeTableCell>
         </PokeTableRow>
-        <PokeTableRow>
-          <PokeTableHead>Links</PokeTableHead>
-          <PokeTableCell>
-            {temporalSearchUrl && (
-              <>
-                <LinkWrapper
-                  href={temporalSearchUrl}
-                  target="_blank"
-                  className="text-sm text-highlight-400"
-                >
-                  Temporal (all runs)
-                </LinkWrapper>{" "}
-                /{" "}
-              </>
-            )}
-            <LinkWrapper
-              href={`https://app.datadoghq.eu/logs?query=%40workflowId%3A${encodeURIComponent(
-                workflowId
-              )}`}
-              target="_blank"
-              className="text-sm text-highlight-400"
-            >
-              Datadog
-            </LinkWrapper>
-          </PokeTableCell>
-        </PokeTableRow>
+        {temporalSearchUrl && (
+          <PokeTableRow>
+            <PokeTableHead>Links</PokeTableHead>
+            <PokeTableCell>
+              <LinkWrapper
+                href={temporalSearchUrl}
+                target="_blank"
+                className="text-sm text-highlight-400"
+              >
+                Temporal (all runs)
+              </LinkWrapper>
+            </PokeTableCell>
+          </PokeTableRow>
+        )}
       </PokeTableBody>
     </PokeTable>
   );

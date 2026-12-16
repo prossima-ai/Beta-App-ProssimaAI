@@ -1104,8 +1104,9 @@ function triagePreSleepFailure(
  * arm's durability path).
  *
  * On any failure the caller must NOT pause. A failure health metric +
- * logger.error with a stable message are emitted — Datadog monitors do the
- * paging. A `SandboxNotFoundError` from the provider is treated as success:
+ * logger.error with a stable message are emitted — nothing pages on them
+ * today (the monitors that did are gone), so they are the signal to alert
+ * on. A `SandboxNotFoundError` from the provider is treated as success:
  * the sandbox is already gone, there is nothing left to sync, and exec already
  * marked the row deleted.
  */

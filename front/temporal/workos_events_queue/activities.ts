@@ -100,8 +100,8 @@ async function verifyWorkOSWorkspace<E extends Event, R>(
   if (!workspace) {
     logger.warn({ organizationId }, "Workspace not found for organization");
     // Skip processing if workspace not found - it likely belongs to another region.
-    // This is expected in a multi-region setup. DataDog monitors these warnings
-    // and will alert if they occur across all regions.
+    // This is expected in a multi-region setup. No monitor is attached to the
+    // warning above: it is the line to search for if WorkOS events go missing.
     return;
   }
   if (workspace) {
