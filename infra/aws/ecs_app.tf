@@ -194,6 +194,8 @@ locals {
     egress-proxy  = { log_group = "/aws/ecs/${local.name_prefix}-egress-proxy" }
     front-api     = { log_group = "/aws/ecs/${local.name_prefix}-front-api" }
     front-workers = { log_group = "/aws/ecs/${local.name_prefix}-front-workers" }
+    # Frame renderer (#549) - the 11th family; resources live in viz.tf.
+    viz = { log_group = "/aws/ecs/${local.name_prefix}-viz" }
   }
 }
 
@@ -581,6 +583,13 @@ locals {
       log_groups = ["/aws/ecs/${local.name_prefix}-egress-proxy"]
       secrets    = ["egress-proxy"]
     }
+    # Frame renderer (#549) - own image, NO secrets (deliberate: the render
+    # surface holds no keys; it forwards the 1-minute viz JWT back to front).
+    viz = {
+      images     = ["uday/viz"]
+      log_groups = ["/aws/ecs/${local.name_prefix}-viz"]
+      secrets    = []
+    }
   }
 }
 
@@ -623,9 +632,15 @@ resource "aws_iam_role_policy" "d2_execution" {
           # legacy list).
           Resource = concat(
             [for repo in each.value.images : aws_ecr_repository.main[repo].arn],
+            # #549: viz has NO dust/* twin (born post-rebrand) — filter by
+            # list membership instead of adding an empty legacy repo. For
+            # every pre-existing family the twin IS in the list, so this
+            # concat is byte-identical to the old unfiltered form (no drift
+            # on any existing role).
             [
               for repo in each.value.images :
               aws_ecr_repository.main["dust/${basename(repo)}"].arn
+              if contains(local.ecr_repositories, "dust/${basename(repo)}")
             ],
           )
         },
@@ -1981,12 +1996,15 @@ locals {
       # own default "uday.prossimatech.com" proxy with the real WorkOS API host.
       { name = "WORKOS_SESSION_COOKIE_DOMAIN", value = ".${local.app_domain}" },
       { name = "WORKOS_API_HOSTNAME", value = "api.workos.com" },
-      # VIZ_PUBLIC_URL: read by getVizPublicUrl() (config.ts:419, THROWS when
+      # VIZ_PUBLIC_URL: read by getVizPublicUrl() (config.ts:457, THROWS when
       # unset) on the post-login auth-context endpoint - without it the app
-      # cannot load the workspace. No viz service is deployed at D2; the
-      # placeholder origin keeps the getter satisfied - screenshot/chart/PDF
-      # rendering (the only real viz callers) fails per-use until one exists.
-      { name = "VIZ_PUBLIC_URL", value = local.public_urls.app },
+      # cannot load the workspace. #549: the viz Frame-renderer service is
+      # now DEPLOYED (viz.tf) behind a /viz/* path rule on the api listener;
+      # every consumer (auth-context vizUrl, share metadata, screenshot,
+      # PDF export) builds "${vizUrl}/content?...", so the value carries the
+      # path prefix. The URL is runtime-delivered to browsers - no SPA
+      # rebuild. Rollback = revert this one value and re-roll the front pair.
+      { name = "VIZ_PUBLIC_URL", value = "${local.public_urls.api}/viz" },
       { name = "NEXT_PUBLIC_UDAY_API_URL", value = local.public_urls.api },
       # REMOVED-IN-EFFECT (spec #333): the Stripe credit-purchase PRICE id
       # override (spec #251) was never added - the pack flow left Stripe
@@ -2220,6 +2238,19 @@ locals {
     { name = "RAZORPAY_KEY_ID", valueFrom = "${aws_secretsmanager_secret.d2["front"].arn}:RAZORPAY_KEY_ID::" },
     { name = "RAZORPAY_KEY_SECRET", valueFrom = "${aws_secretsmanager_secret.d2["front"].arn}:RAZORPAY_KEY_SECRET::" },
     { name = "RAZORPAY_WEBHOOK_SECRET", valueFrom = "${aws_secretsmanager_secret.d2["front"].arn}:RAZORPAY_WEBHOOK_SECRET::" },
+    # Sandbox JWT signing secret (#532 convergence; pre-flight ticket #550):
+    # front MINTS sandbox function tokens with it. The LIVE defs :39/:64
+    # already carry this reference (registered out-of-band during the E6-era
+    # work) — any re-registration from a main without it STRIPS the live
+    # entry and breaks sandbox auth (the #278/#532 class; the #550 diff
+    # proves it is the ONLY live-only key). Value already in the payload.
+    { name = "UDAY_SANDBOX_JWT_SECRET", valueFrom = "${aws_secretsmanager_secret.d2["front"].arn}:UDAY_SANDBOX_JWT_SECRET::" },
+    # Viz access-token signing secret (#549/#551): front MINTS 1-minute
+    # viz JWTs for the frame renderer (generateVizAccessToken); the viz
+    # service holds NO secret itself — it forwards the token to
+    # /api/v1/viz/*. Value staged in the payload (was pre-staged; record
+    # parity added in #551). Populate before the task-def apply.
+    { name = "VIZ_JWT_SECRET", valueFrom = "${aws_secretsmanager_secret.d2["front"].arn}:VIZ_JWT_SECRET::" },
   ]
 }
 

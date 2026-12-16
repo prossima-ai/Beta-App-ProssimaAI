@@ -24,6 +24,8 @@ locals {
     "uday/litellm",
     "uday/tika",
     "uday/web-session",
+    # Frame renderer (#549) - viz Next.js app served under /viz on the api host.
+    "uday/viz",
     # LEGACY COMPAT (rebrand cutover — remove in UDAY_REBRAND_CUTOVER.md
     # step 9): live pre-rebrand task defs pull dust/* repos; keep them in TF
     # so the in-place rename cannot destroy repos running services still

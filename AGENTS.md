@@ -81,6 +81,64 @@ the SAME lockfile (dd392) — the main checkout's install is a broken
 reify (nested @anthropic-ai/sdk@0.131.0 not in any lockfile) that
 poisons typechecks with phantom errors.
 
+## VIZ SERVICE DEPLOYED — frames render end-to-end; the "frame not opening + share link dead" screenshot was the never-deployed viz Next app (TF documented the gap since the SPA cutover) + a latent missing VIZ_JWT_SECRET; deployed as an additive 1-task Fargate service at api.prossimatech.com/viz/* — PRs #556 (plumbing) + viz-infra (infra+flip), spec #549, tickets #550-#555 (added 2026-12-16)
+
+**The diagnosis (prod-evidenced, change-reports/2026-12-16-frame-share-and-preview-diagnosis.md):**
+every Frame renders in an iframe at `${vizUrl}/content?...` — and NO viz service
+existed at D2 (the ecs_app.tf VIZ_PUBLIC_URL comment said so verbatim); the static
+SPA has no /content route → dead iframe → eternal spinner (conversation panel, pod
+banner) + broken share pages. Two latent extras: the public frames route 500'd for
+logged-in members (generateVizAccessToken requires VIZ_JWT_SECRET — unstaged), and
+the auto-share row was workspace_and_emails with ZERO grants + file userId NULL
+(agent-created) → anonymous visitors 404'd by design. The agent's share URL was
+HONEST — the shareable_files row existed (created automatically at markAsReady;
+getDefaultFrameShareScope returns workspace_and_emails for EVERY policy — upstream
+TODO).
+
+**Deployed (all additive; no DNS/cert/Hostinger/SPA rebuild):**
+- PR #556 (merged): viz next.config env-gated basePath + CSP dedupe; Dockerfile
+  ARG/ENV VIZ_BASE_PATH=/viz + PORT=3000; resolver row + tripwire 47/47;
+  build-aws viz mapping; deploy_gate KNOWN_SERVICES. Runtime-inert.
+- Infra (ws-4/viz-infra): viz.tf (TG health /viz/api/healthz; ONE listener rule,
+  host api AND path /viz/*, priority 110; task def 0.25vCPU/1GB NO secrets;
+  1-task service), ecr uday/viz, d2_services/d2_execution locals, secrets +2
+  (UDAY_SANDBOX_JWT_SECRET carry + VIZ_JWT_SECRET), VIZ_PUBLIC_URL flip,
+  populate promotion (contract 42 green).
+- Applied live in 4 legs: A = 7 add/4 change/0 destroy (the 4 = Repo:dust→uday
+  tag drift on cert/ALB/listener/logs-bucket — benign, in-place); policy fix
+  (gha_build_push outside leg-A targets → ECR push denied for uday/viz); B =
+  the service (image uday/viz:latest=17eaa9a); C = the flip (3 add/2 change/
+  3 destroy = new def revisions + old-revision teardown; NOTHING removed from
+  the defs). healthz 200, 0 alarms, vizUrl flipped, smoke green via ALB.
+- Share row flipped workspace_and_emails → public (operator decision; one
+  UPDATE) → anonymous end-to-end verified: public frames API 200 + accessToken,
+  viz SSR 200 with the RMPU dashboard markup in the HTML.
+
+**Gotchas:** the #550 convergence diff MUST run against the REAL origin/main
+tree — the checkout's ecs_app.tf was stale (pre-#544-546) and mis-reported
+live-only keys (first pass claimed fireworks+razorpay; truth: sandbox-only);
+extractor traps: the secrets local spans ~135 lines (a +130 guess cut the
+razorpay tail), bucket envs register via a for-expression tail, def-block
+valueFrom entries need unioning. gha_build OIDC trust pins main (recorded) —
+branch dispatches fail AssumeRoleWithWebIdentity; build-push policy iterates
+local.ecr_repositories — a NEW repo needs aws_iam_role_policy.gha_build_push
+applied too, not just the repo. aws_ecs_task_definition plan shows
+delete+create on ANY def update (old-revision teardown; skip_destroy=false
+default) — 3 add/3 destroy is EXPECTED in a flip plan, not drift. The
+execution-role policy indexes dust/<basename> for EVERY member — a post-rebrand
+family (viz) needs the concat filtered by list membership (byte-identical for
+existing roles). TF rolls front services in-apply (no lifecycle ignore_changes
+on the service block) — a targeted def+service apply IS the deploy. WSL2 STS
+flap killed a detached plan mid-run (relaunch); detached shells need the nvm
+node on PATH explicitly (npm: command not found). `rg -rn` replace-mode hit
+AGAIN twice this session — stop typing it.
+
+**Next:** operator browser check (in-app panel + pod banner + share link render);
+1-week MemoryUtilization observation → right-size 1GB→512MB lever; upstream
+TODO rework of getDefaultFrameShareScope (workspace_and_emails for every policy)
+and the agent-frame userId=NULL owner-bypass gap remain open.
+
+
 ## COST-400 PHASE 2 EXECUTED LIVE — Temporal's two databases merged onto the app RDS + the cache Redis merged onto the main node (database 1); background jobs paused 4.5 min, 3.5 h soak 52/52 runs, 0 stuck messages — PR #542 (open, NOT merged) (added 2026-12-14)
 
 **The run (01:20-03:10 IST, soak-checked to 05:50)**: the two "merge the
