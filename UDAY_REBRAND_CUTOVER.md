@@ -27,7 +27,8 @@ Browserless, LiteLLM master. Full classified inventory:
 list from history with `git show ee01caf:.env.aws-prod-backup-20261006` etc.)
 Rotate regardless of what happens with this PR, then audit CloudTrail /
 WorkOS / GitHub logs for foreign use. (The removed observability vendor's
-keys are to be revoked rather than rotated — see
+keys are to be revoked rather than rotated — audit their Datadog-side
+usage BEFORE revoking, the one window that closes at revocation; see
 `infra/aws/DATADOG_REMOVAL_CLOSEOUT.md` for the pending closure steps.)
 
 ## Step 1 — populate secrets (DUAL-WRITE), BEFORE terraform

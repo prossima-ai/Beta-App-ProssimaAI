@@ -23,10 +23,20 @@ cannot break a running service.
 
 ## 1. Revoke the Datadog keys (Datadog UI)
 
-The API key still works Datadog-side, and two **deregistered** task
-definition revisions (`prossima-prod-temporal:5`, `:6`) embed it as plain
-text in their definitions — inactive, but readable by anyone with
-`ecs:DescribeTaskDefinition`. Revoke rather than wait.
+**Before revoking, spend five minutes on the exposure audit** — it is the
+one step that cannot be done later: while the org is still open, check
+Organization Settings → Audit Events (and the Usage page for anomalous
+volume) for any use of the API key you cannot attribute. The key has two
+real exposure paths: it sat in **pushed git history** (the rebrand env
+backups — see `UDAY_REBRAND_CUTOVER.md`'s exposure inventory) and it is
+embedded in two **deregistered** task-def revisions (`prossima-prod-
+temporal:5`, `:6`). Once revoked, the evidence is unreachable; once the
+org closes (step 2), it is gone. If the org's plan has no audit trail,
+note that and proceed.
+
+The API key still works Datadog-side, and the deregistered revisions
+above are readable by anyone with `ecs:DescribeTaskDefinition` — revoke
+rather than wait.
 
 - **API key**: Organization Settings → API Keys → *Revoke* icon on the key
   (`app.datadoghq.eu/organization-settings/api-keys`). A revoked API key
