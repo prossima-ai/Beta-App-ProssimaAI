@@ -324,6 +324,13 @@ resource "aws_ecs_task_definition" "egress_proxy" {
         # guessing (the E5 restore ?region= lesson).
         { name = "EGRESS_PROXY_AWS_REGION", value = var.region },
         { name = "EGRESS_PROXY_POLICY_BUCKET", value = aws_s3_bucket.app["egress-policy"].id },
+        # The sandbox forwarder resolves the platform API BY NAME and the
+        # proxy enforces this allowlist (comma-separated). Live value since
+        # the E6 cutover; api.prossimatech.com is what /call and child-action
+        # flows need. Widen only with the sandbox network-policy test
+        # (front/lib/api/sandbox/image/network_policy.test.ts) in the same
+        # change.
+        { name = "EGRESS_PROXY_ALLOWED_DOMAINS", value = "api.prossimatech.com" },
         # The JWT/policy cache window. 60s default; the /invalidate-policy
         # path (front POSTs via Cloud Map) makes policy writes visible
         # within seconds regardless.

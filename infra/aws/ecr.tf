@@ -117,7 +117,24 @@ locals {
   ecr_lifecycle_policy = jsonencode({
     rules = [
       {
+        # The #249 guard (live since 2026-11-26 on the front pair): images
+        # tagged keep-running-* are never expired, so the digest a registered
+        # task def pins always stays pullable no matter how many pushes land.
+        # Push a keep-running-<tag> before registering a long-lived revision.
         rulePriority = 1
+        description  = "KEEP: keep-running-* images are never expired (guards the digest a live service runs on, #249 class; added 2026-11-26)"
+        selection = {
+          tagStatus     = "tagged"
+          tagPrefixList = ["keep-running-"]
+          countType     = "imageCountMoreThan"
+          countNumber   = 1000
+        }
+        action = {
+          type = "expire"
+        }
+      },
+      {
+        rulePriority = 2
         description  = "Expire untagged images older than 7 days."
         selection = {
           tagStatus   = "untagged"
@@ -133,7 +150,7 @@ locals {
         # tagStatus="any" + tagPrefixList is mutually exclusive — AWS rejects it
         # on apply. A true catch-all on image count gives the 8-image floor
         # regardless of tag shape (semver, `sha-…`, or bare SHA).
-        rulePriority = 2
+        rulePriority = 3
         description  = "Keep the 8 most recent images (any tag)."
         selection = {
           tagStatus   = "any"
