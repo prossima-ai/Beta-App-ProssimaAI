@@ -91,9 +91,20 @@ and delete all **three** Datadog entries:
 Until this is done, the **live** `index.html` at uday.prossimatech.com still
 loads `datadog-rum.js` from the Datadog CDN on every visit (the removal is
 in the repo, not yet in the uploaded bundle). The flat tarball built from
-merged `main` — with the loader verified absent — is handed over with the
-upload steps in the #392 ticket thread. Hostinger flow, same as every
-previous SPA deploy: extract over `public_html`, no `app/` wrapper.
+merged `main` — with the loader verified absent — is handed over in the
+#392 ticket thread. Exact steps (the same flow as every previous SPA
+deploy):
+
+1. Download the verified tarball from the #392 thread.
+2. hPanel → Websites → File Manager → open `public_html` (the docroot the
+   site + the `uday` subdomain serve).
+3. Upload the tarball, then Extract it **flat** — the tarball root IS the
+   docroot content; there is no `app/` wrapper to strip.
+4. If replacing `.htaccess` 409-conflicts (hPanel refuses renames onto an
+   existing hidden file): delete the old one first, then rename.
+5. Verify: view-source of `https://uday.prossimatech.com` — `index.html`
+   must no longer reference `datadog-rum.js`, and the asset hash must
+   differ from the previously served bundle.
 
 ## 5. Extension store re-release (only if the extension is published)
 
