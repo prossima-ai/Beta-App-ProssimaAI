@@ -1892,9 +1892,10 @@ rather than tfvars.
 - **2026-08-25**: PR #84 merged + its convergence apply — the temporal
   FireLens log-shipping stack became FULLY managed (group + task + secret +
   policy); it was reverted to plain awslogs on 2026-11-03 (#388, PR #395)
-  and the remaining integration left with epic #386 in 2026-12. The tf.sh temporal park-list is EMPTIED
-  (untargeted applies are safe), and #111 put Temporal on Cloud Map (see
-  below). The first unrestricted plan since 2026-08-20 ran clean.
+  and the remaining integration left with epic #386 in 2026-12. The tf.sh
+  temporal park-list is EMPTIED (untargeted applies are safe), and #111
+  put Temporal on Cloud Map (see below). The first unrestricted plan
+  since 2026-08-20 ran clean.
 
 The original sequence (historical; `temporal_address` and the TARGETED
 constraint are GONE):
