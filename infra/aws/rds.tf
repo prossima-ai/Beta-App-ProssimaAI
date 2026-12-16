@@ -79,14 +79,14 @@ resource "aws_db_parameter_group" "app" {
   # Spell every value and apply_method EXACTLY as RDS echoes it: the provider
   # persists the echoed form, so any other spelling of the same value is a
   # perpetual plan diff. The spelling is per parameter, not per type: the
-  # booleans configured here echo numerically (AllowedValues `0,1`), but
-  # track_wal_io_timing echoes `on` - check describe-db-parameters before
-  # adding one. An omitted apply_method means `immediate` (the provider's
-  # default). A configured value that equals RDS's own leaves no user-level
-  # entry in this PG and is echoed from the system / engine-default layer,
-  # whose records ALL carry apply_method=pending-reboot whatever the GUC
-  # (rds.force_ssl, track_activity_query_size and track_io_timing are echoed
-  # that way).
+  # booleans configured here echo numerically, but track_wal_io_timing - with
+  # the same AllowedValues (`0,1`) - echoes `on`. Check describe-db-parameters
+  # before adding one. An omitted apply_method means `immediate` (the
+  # provider's default). A configured value that equals RDS's own leaves no
+  # user-level entry in this PG and is echoed from the system / engine-default
+  # layer, whose records ALL carry apply_method=pending-reboot whatever the GUC
+  # (rds.force_ssl and track_activity_query_size are echoed that way; the
+  # track_io_timing block below carries its own, dated, version).
   parameter {
     name         = "shared_preload_libraries"
     value        = "pg_stat_statements"
