@@ -269,3 +269,58 @@ four Datadog-UI/org-closure claims match docs.datadoghq.com; the 8 link
 removals leave zero residue; the AGENTS entry's PR numbers, resource counts
 and lockfile deletions check out; the live site still loads the RUM script
 (curl-verified — the tarball fixes it on upload).
+
+## Continued — pr-review round (2026-12-16)
+
+A full pr-review run (two-axis code-review sub-agents + PR-surface checks:
+claims-vs-diff, test coverage, CI) produced a 7-gap ledger; every gap is a
+numbered anchored comment on PR #548 with a fix reply. Fixes, one commit
+each:
+
+1. `e25ab0e5ef` — **the change report itself had never been committed**: it
+   sat untracked in the main checkout (its header even named this worktree).
+   Landed with the header range corrected to the real post-rebase commit
+   list. This closes AC2.
+2. `ac97a65985` — `.env.aws-prod-d2.local` carries THREE Datadog entries
+   (`DD_API_KEY`, `DATADOG_DB_APP_PASSWORD`, `DATADOG_DB_TEMPORAL_PASSWORD`),
+   not two; §3 now names all three (AGENTS.md entry corrected too).
+3. `fd5eb4d60b` — `core/src/otel_log_format.rs` carried the exact stale-
+   comment class this PR rewrites elsewhere ("Datadog Agent batching");
+   reworded to the vendor-neutral reason. Closeout §6 retitled "the
+   complete residual list" and enumerates every file a repo-wide grep
+   matches (45 on the fixed tree), reconciled against the actual grep
+   output — AC4's sweep is now re-runnable.
+4. `0f00d3286f` — §1 leads with the exposure audit (Datadog Audit Events
+   BEFORE revoking — the key sat in pushed git history and two deregistered
+   task-defs; revocation closes the only forensic window). The rebrand
+   advisory restored the Datadog mention with the same qualifier.
+5. `9cd215b95e` — §4 publishes the exact Hostinger steps (AC3 previously
+   delegated them to the #392 thread).
+6. `3ca56744e4` — README history-entry line re-wrapped (nit).
+
+**Still open — Gap 6 (question):** the Danger check FAILS because the
+fact-check commit touched `front/lib/api/sandbox/image/litestream/
+litestream.yml` (comment-only) and the sandbox-image guard fires on any
+touch of that directory. Resolution needs the author's call: add the
+`sandbox-image-ack` label (the guard's designed acknowledgment; no
+bump/kill owed until a real image rebuild) or revert the single hunk.
+
+Dropped findings, with reasons: the rebrand-doc edit and the conditional
+`workflow/view.tsx` Links row flagged as "scope creep" — the former is
+in-epic doc consistency openly declared in the PR body, the latter the
+direct consequence of removing the Datadog link (an empty row would
+otherwise render); count nits (~9 vs 11 comment hunks, "four lines" vs ~7)
+— honest under approximation markers; the 4-doc restatement of the removal
+history — house style (each doc serves a different audience and cross-links
+the others); no new tests for the poke link removals — no behavioral
+contract remains to pin and snapshotting a link's absence is negative
+value; the "migration manual" AC is vacuously satisfied (no such steps
+exist anywhere on the tree).
+
+Updated verification facts: `gh secret list` re-confirmed (DD_API_KEY
+present; DD_CLIENT_TOKEN absent — the PR body's claim holds); the env file
+now documented as 3 entries; `git grep -il datadog` on the branch tip =
+45 files, all accounted for in closeout §6; all pushed commits are docs +
+comment-only (tsgo/biome-irrelevant; the Rust comment change is inspected,
+no rust check runs on PR CI). The Danger red X is the one open CI item,
+held by Gap 6.
