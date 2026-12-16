@@ -20,6 +20,6 @@ export const TOOL_RESULT_PROCESSING_HEARTBEAT_INTERVAL_MS =
 
 // Heartbeat cadence while the tool activity's DB-bound setup (auth + conversation + action
 // fetches) runs. Setup normally completes in well under a second, so a firing means the fetch
-// phase is stalling (DB contention): the log emitted alongside each firing is monitored in
-// Datadog. Aligned with the worker's maxHeartbeatThrottleInterval.
+// phase is stalling (DB contention): each firing emits a log line, the one to search for
+// when tool setup stalls. Aligned with the worker's maxHeartbeatThrottleInterval.
 export const TOOL_SETUP_HEARTBEAT_INTERVAL_MS = 20 * 1000;

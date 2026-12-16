@@ -146,7 +146,7 @@ async function searchPokeConnectors(
   }
 
   // Support embedded sId in formats like "XXX-YYY-sID" or "XXX-YYY-sID-OTHERSTUFFWITHNUMBERS".
-  // useful for logs that are in datadog
+  // useful when pasting an id copied from a log line
   const hyphenParts = searchTerm.split("-");
   if (hyphenParts.length >= 3) {
     const searchResult = await searchConnectorModelId(hyphenParts[2]);

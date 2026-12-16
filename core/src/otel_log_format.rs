@@ -8,7 +8,8 @@ use tracing_subscriber::{registry::LookupSpan, Layer};
 /// Custom OTEL layer that enriches logs with JsonStorageLayer data and adds timestamps
 /// This approach reuses standard OTEL layer logic but adds:
 /// 1. Span context enrichment (http.route, user_agent, etc.)
-/// 2. Timestamp attributes (to solve Datadog Agent batching issues)
+/// 2. Timestamp attributes (each log keeps its creation time through
+///    batching — see the comment at the emission site below)
 pub struct EnrichedOtelLayer {
     logger_provider: SdkLoggerProvider,
 }
@@ -107,10 +108,11 @@ impl EnrichedOtelLayer {
             }
         }
 
-        // === ENHANCEMENT: Add timestamp to solve Datadog Agent batching issue ===
-        // When using Datadog Agent (instead of full OTLP Collector), logs in a batch
-        // get the same timestamp (batch flush time) instead of individual creation times.
-        // Adding timestamp as an attribute ensures proper chronological ordering.
+        // === ENHANCEMENT: Add timestamp so batching preserves creation times ===
+        // Batched log exports can stamp every record with the batch flush time
+        // instead of the individual creation times; carrying the timestamp as an
+        // attribute keeps proper chronological ordering in whatever collector or
+        // backend receives the OTLP stream.
         let timestamp_millis = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap_or_else(|_| std::time::Duration::from_secs(0))

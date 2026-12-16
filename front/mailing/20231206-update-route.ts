@@ -4,8 +4,6 @@ const { LIVE, SENDGRID_API_KEY } = process.env;
 
 async function main() {
   console.log("USING SENDGRID API KEY", SENDGRID_API_KEY);
-  // Based on
-  // https://app.datadoghq.eu/dashboard/mb2-nhc-u7m/front-status?fullscreen_end_ts=1701875635229&fullscreen_paused=false&fullscreen_refresh_mode=sliding&fullscreen_section=overview&fullscreen_start_ts=1699283635229&fullscreen_widget=4743851004952558&refresh_mode=sliding&from_ts=1699283629689&to_ts=1701875629689&live=true
   // const workspaces = [
   //   "1d29eb6b47",
   //   "8f05557978",

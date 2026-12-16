@@ -6,7 +6,6 @@ import type { DataSourceType } from "@app/types/data_source";
 import type { WorkspaceType } from "@app/types/user";
 import {
   Button,
-  DatadogLogo,
   IconButton,
   InfoCircle,
   LinkExternal01,
@@ -96,15 +95,6 @@ export function PokePermissionTree({
                       />{" "}
                     </>
                   )}
-                  <Button
-                    href={`https://app.datadoghq.eu/logs?query=%40documentId%3A${encodeURIComponent(contentNode.internalId)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    label={"Datadog logs"}
-                    icon={DatadogLogo}
-                    size="xs"
-                    variant="outline"
-                  />
                 </div>
               </div>
             }

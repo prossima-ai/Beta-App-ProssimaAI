@@ -81,7 +81,7 @@ const _webhookSlackBotAPIHandler = async (
         );
 
       if (requestFromRouter) {
-        // If the request is coming from the router, we don't want to log the error as it's expected, and it floods Datadog with non-actionable errors
+        // If the request is coming from the router, we don't want to log the error as it's expected, and it floods the logs with non-actionable errors
         // Nonetheless, we return the 421 as the router will handle it
         return res.status(421).json({ error });
       }

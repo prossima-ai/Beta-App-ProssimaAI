@@ -40,7 +40,7 @@ export function useUser(
     revalidateOnReconnect: false,
     revalidateIfStale: false,
     // 401 here is the expected outcome for anonymous visitors -> don't retry
-    // (default would log it to datadog 16 times).
+    // (the default would retry and log the error up to 16 times).
     ...(skipRedirect ? { shouldRetryOnError: false } : {}),
     ...swrOptions,
   });

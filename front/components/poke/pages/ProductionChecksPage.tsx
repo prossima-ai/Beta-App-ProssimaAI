@@ -29,7 +29,6 @@ import type React from "react";
 import type { ComponentProps } from "react";
 import { useCallback, useMemo, useState } from "react";
 
-const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_VISIBLE = 5;
 
 const STATUS_CHIP_CONFIG: Record<
@@ -267,12 +266,6 @@ function getStatusCardClasses(status: CheckSummaryStatus): string {
   return STATUS_CARD_CLASSES[status] ?? STATUS_CARD_CLASSES["no-data"];
 }
 
-function getDatadogLogsUrl(checkName: string): string {
-  const nowMs = Date.now();
-  const fromMs = nowMs - ONE_DAY_MS;
-  return `https://app.datadoghq.eu/logs?query=%40checkName%3A${encodeURIComponent(checkName)}&from_ts=${fromMs}&to_ts=${nowMs}&live=true`;
-}
-
 interface HistoryRunRowProps {
   run: CheckHistoryRun;
   checkName: string;
@@ -410,17 +403,6 @@ function ProductionCheckCard({
 
   const detailsContent = (
     <div className="mt-4 space-y-4 border-t border-primary-200 pt-4">
-      <div className="flex items-center gap-2">
-        <LinkWrapper
-          href={getDatadogLogsUrl(check.name)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-sm text-highlight-600 hover:underline"
-        >
-          View logs in Datadog →
-        </LinkWrapper>
-      </div>
-
       {check.status === "alert" &&
         (Array.isArray(check.lastRun?.payload) || links.length > 0) && (
           <div className="rounded-md bg-background p-3">
