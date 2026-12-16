@@ -92,13 +92,57 @@ review. The old bundle's Datadog init was inert (no token was ever baked
 in), so this is cosmetic — but a re-release is the only way users get the
 cleaner CSP manifest.
 
-## 6. What was deliberately kept
+## 6. What was deliberately kept (the complete residual list)
 
-- The Datadog **MCP-server catalog entry** (`remote_servers.ts`): product
-  surface — users may connect their own Datadog account. Removing it is a
-  product decision, not part of the removal.
-- "Trusted by Datadog" logos/testimonial on the marketing site, the sparkle
-  Datadog logo, Slack message-formatter fixtures, and `dd-privacy-mask`
-  class names (the app's own privacy mode, unrelated to Datadog).
-- Historical records: `Production Grade/*`, `AGENTS.md`, change reports,
-  and the D8 history note in `README.md`.
+A repo-wide `grep -il datadog` after this PR matches only the files below,
+grouped by why they stay. If a future sweep finds a Datadog mention not on
+this list, it is a regression — if it finds one that IS on the list, leave
+it alone.
+
+**Product surface — users may connect their OWN Datadog:**
+
+- The MCP-server catalog entry (`remote_servers.ts`,
+  `front/lib/api/marketing/integrations.ts`) and the sparkle Datadog logo
+  + registry entries that render it.
+- "Trusted by Datadog" logos/testimonial and the other Datadog mentions in
+  marketing copy (`marketing/…TrustedBy.tsx`, hero cards, about page).
+- Example copy that names Datadog as a generic third party a user might
+  integrate: the onboarding quick-reply examples (`onboarding.ts`
+  "Summarize Datadog digest"), the Slack-tool comment "(Datadog, Zendesk,
+  …)" (`slack_personal/tools/index.ts`), agent-suggestion fixtures
+  (`agent_suggestions_shared.ts`), the sidekick seed template
+  (`templates.json` "Error monitoring dashboards (Datadog, Sentry)").
+- `dd-privacy-mask` class names — the app's own privacy mode, unrelated.
+
+**Guard tooling — the removal's own regression tests:**
+
+- `front/config/datadog_guard.test.ts` (wiring tripwire),
+  `front/config/cors.test.ts` + `front/vitest.cors.config.mjs` (the
+  x-datadog-* header-block assertions; the vitest config runs both).
+
+**Test/eval fixtures** (sample payloads and eval scenarios, not wiring):
+Slack message-formatter fixtures (`front/lib/api/actions/servers/slack/`,
+`connectors/…/slack/`), dedup-eval and sidekick-eval scenarios
+(`front/tests/{dedup-evals,sidekick-evals}/`).
+
+**History comments — naming what left and when** (kept so the next reader
+knows why the shape is what it is): `infra/aws/{ecr,ecs_app,temporal}.tf`,
+`infra/aws/tf.sh`, `check_d2_secret_contract.sh`, `front/logger/
+clientLogger.ts`, `marketing/logger/clientLogger.ts`,
+`front/lib/resources/storage/index.ts`, `front/start_worker.ts`,
+`sparkle/src/lib/reportClientError.ts` — mostly comment sites this PR
+rewrote; the rewrites name Datadog once, as the thing that went away.
+
+**Operational records:**
+
+- `infra/aws/scripts/check-datadog-dbm.sql`, `drop-datadog-dbm.sql`,
+  `test-drop-datadog-dbm.sh` — the #390 DB-drop scripts, kept as the
+  record of how the schema was removed.
+- `infra/aws/scripts/test_deploy_gate.sh` case 7e — asserts deploy_gate
+  REJECTS the destroyed `datadog-agent` family (removal regression test).
+- `cli/uday-sandbox` header filter (`rewrite_policy.rs`) — strips
+  `x-datadog-*` trace headers defensively; harmless with no producer.
+- Historical docs: `Production Grade/*`, `AGENTS.md`, `change-reports/`,
+  `UDAY_REBRAND_CUTOVER.md`, the README D8 history note, this file.
+- `x/adrsimon/mobile/SparkleTokens` — vendored third-party reference
+  checkout, not part of any product build.
