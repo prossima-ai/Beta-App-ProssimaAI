@@ -2,6 +2,83 @@
 
 # Work history
 
+## DATADOG REMOVED COMPLETELY — epic #386 executed end-to-end across 5 legs (4 PRs merged 2026-12-15/16 + the code, infra, DB legs applied LIVE before their PRs); platform now runs plain awslogs + CloudWatch alarms with zero Datadog wiring; operator closure checklist at infra/aws/DATADOG_REMOVAL_CLOSEOUT.md; SPA tarball owed (added 2026-12-16)
+
+**The user's ask**: "Firstly remove data dog completely-- its not used by
+us- we do not need it.." — the first step of the cost-400 follow-ups after
+the full-apply impact analysis showed `main` still declared the destroyed
+Datadog resources. Legs, all merged: **#391** server-side code (Nov, PR
+#410: dd-trace/hot-shots/StatsD out, Temporal sinks kept as no-ops) ·
+**#388** FireLens→awslogs revert (Nov) · **#389** infra destroyed LIVE
+2026-12-15 then PR **#544** (15 TF resources: agent service/def/log
+group/SG, 2 IAM roles+policies, 3 secrets, 2 ECR repos+lifecycles; 11
+superseded task-def revisions deregistered; RDS SG rule + CI push-role
+policy updated; DependencyViolation retry loop broken by revoking the
+rule by hand BEFORE deleting the SG — Terraform ordered the delete ahead
+of the reference update) · **#390** DB footprint dropped LIVE then PR
+**#545** (datadog schema+helpers+privileges from all 8 databases, role
+dropped; **PG16 lesson: `DROP OWNED`/`REASSIGN OWNED` need to run AS the
+role or a superuser — RDS master is CREATEROLE=false, so the SQL does
+catalog-driven explicit REVOKEs + an owned-objects guard instead**;
+one-off Fargate harness pattern with secrets-as-task-def, log stream
+`<prefix>/<container>/<task-id>`, containerOverrides.command capped at
+8192 chars) · **#392** browser purge, PR **#546** (SPA RUM loader +
+initDatadog.ts, extension init on 3 platforms + the token guard that
+BLOCKED all release builds, marketing init+RUM+CSP, `@datadog/
+browser-logs` out of 3 packages (lockfile 26 deletions only), 6 manifest
+CSPs, NEXT_PUBLIC_DATADOG_* out of Dockerfiles/workflows/build action,
+deploy-spa sourcemap upload deleted, CORS x-datadog-* AND traceparent/
+tracestate out (no producer left), sandbox egress policy Datadog hosts
+out, Firefox optional technicalAndInteraction permission out, cost
+topology node out; `clientLogger` rename = 21 mechanical files; new
+tripwire `front/config/datadog_guard.test.ts` (red-first) guards the
+wiring against upstream absorbs) · **#393** docs leg (PR: 8 poke admin
+deep-links into app.datadoghq.eu/logs removed, ~9 stale comments
+rewritten, infra README D8 runbook replaced with the plain-awslogs
+state, ECR list 9 repos, readiness-probe section now honest — only
+core/oauth emit probe LOG lines, no probe metrics anywhere since #410).
+
+**"Never initialized" nuance (the review corrected me twice)**: no client
+token existed in ANY build config (no DD_CLIENT_TOKEN repo secret, no
+NEXT_PUBLIC/VITE_DATADOG in .github/configs or local env), and SPA/
+marketing inits early-returned without it — but extension builds outside
+development REFUSED to compile without it, so "the SDK was never
+initialized" is true of this deployment, not of every build. The
+difference matters for claims in comments/PRs.
+
+**Roll + verification after the merges**: deploy_gate deploy front-api
+front-workers (gate 3/3 migrate OK, roll, stable, post-deploy OK) —
+activates the CORS narrowing and the sandbox-egress narrowing. Live
+fleet audit via describe-task-definition on all 11 services: 100%
+awslogs, zero FireLens, ZERO Datadog refs among 167 env + 112 secret
+entries → key revocation cannot break anything running. Main's post-merge
+red X's = the PRE-EXISTING thread-stream ts.test.ts flake (every main
+push since Dec 3; junit reporter hides names — read the check-run
+ANNOTATIONS via the API, not the log tail). ECS gotcha: my audit script
+read the response field `driver` — it is `logDriver`; and `--include
+PAYLOAD` is invalid on this awscli (TAGS only).
+
+**Datadog-side closure (operator, checklist has exact steps)**: revoke
+API key (7-day restore window; org has NO self-service deletion —
+support ticket per docs.datadoghq.com/account_management), delete
+GitHub secret DD_API_KEY, remove 2 DATADOG_* entries from
+.env.aws-prod-d2.local, re-upload the SPA (live index.html still loads
+datadog-rum.js until then — AC4 of #392), extension store re-release if
+published. Deliberately KEPT: Datadog MCP-server catalog entry (users
+may connect their own), marketing "Trusted by" logos/testimonial,
+`dd-privacy-mask` class (the app's own privacy mode), historical docs.
+
+**Gotchas**: biome hook catches unused destructured vars my line-splice
+edits created (sId in PokeMembersUsageTable) — run `biome check` on the
+edited set BEFORE committing; hook auto-fix ("Fixed 2 files") can
+reformat a region so a later exact-match replace misses (assert-count
+failed) — re-read after any --write; a commit wrapper's `git log` can
+run before lefthook finishes — read the hook summary, not the tree
+state; fresh worktree + symlinked node_modules farm from a worktree at
+the SAME lockfile (dd392) — the main checkout's install is a broken
+reify (nested @anthropic-ai/sdk@0.131.0 not in any lockfile) that
+poisons typechecks with phantom errors.
+
 ## COST-400 PHASE 2 EXECUTED LIVE — Temporal's two databases merged onto the app RDS + the cache Redis merged onto the main node (database 1); background jobs paused 4.5 min, 3.5 h soak 52/52 runs, 0 stuck messages — PR #542 (open, NOT merged) (added 2026-12-14)
 
 **The run (01:20-03:10 IST, soak-checked to 05:50)**: the two "merge the
