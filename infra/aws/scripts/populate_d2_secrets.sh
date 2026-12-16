@@ -352,6 +352,19 @@ REQUIRED_FRONT = [
     # add_legacy_aliases keeps emitting the DUST_-prefixed alias of the same
     # value for any pre-rebrand artifact.
     "UDAY_MANAGED_FIRECRAWL_API_KEY",
+    # Sandbox JWT signing secret (#532/#550): front MINTS sandbox function
+    # tokens with it. The #550 convergence diff proved this is the ONLY
+    # live-only secret key — the live defs :39/:64 carry the reference
+    # (registered out-of-band) while main's secrets block lacked it; any
+    # re-registration from main without it would strip the entry and break
+    # sandbox auth. Value staged in the payload + the operator env record.
+    "UDAY_SANDBOX_JWT_SECRET",
+    # Viz access-token signing secret (#549/#551): front MINTS 1-minute viz
+    # JWTs for the frame renderer (the viz service itself holds NO secret —
+    # it forwards the token to /api/v1/viz/*). Referenced by
+    # d2_front_common_secrets as of #554. Value pre-staged in the payload;
+    # record parity added in #551.
+    "VIZ_JWT_SECRET",
 ]
 # NOTE: WORKOS_API_HOSTNAME and WORKOS_SESSION_COOKIE_DOMAIN are plain
 # task-def env in ecs_app.tf (public config, not secrets) - do NOT add them
@@ -360,7 +373,6 @@ REQUIRED_FRONT = [
 # ecs_app.tf.
 OPTIONAL_FRONT = [
     "E2B_DOMAIN",
-    "VIZ_JWT_SECRET", "UDAY_SANDBOX_JWT_SECRET",
     "UDAY_AUTH_REDIRECT_BASE_URL",
     # TRANSITIONAL (spec #333 / #338, remove in #340 post-apply cleanup):
     # the LIVE pre-apply front task-def revisions still reference the Stripe
