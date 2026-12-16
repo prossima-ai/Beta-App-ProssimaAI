@@ -21,6 +21,16 @@ ENV NEXT_PUBLIC_COMMIT_HASH=${COMMIT_HASH}
 ENV DD_GIT_REPOSITORY_URL=${DD_GIT_REPOSITORY_URL}
 ENV DD_GIT_COMMIT_SHA=${DD_GIT_COMMIT_SHA}
 
+# D2 (#549): the service routes /viz/* (ALB path rule) -> this app, so the
+# build bakes the basePath. `next start` re-reads next.config at runtime and
+# the built manifests carry the same value — build and runtime must agree,
+# hence ENV (not just ARG) so the same var is present in the running task.
+ARG VIZ_BASE_PATH=/viz
+ENV VIZ_BASE_PATH=${VIZ_BASE_PATH}
+# next start binds PORT from the env (3000 = the port the app-task SG and the
+# target group already use for the front pair).
+ENV PORT=3000
+
 RUN find . -name "*.test.ts" -delete
 RUN find . -name "*.test.tsx" -delete
 

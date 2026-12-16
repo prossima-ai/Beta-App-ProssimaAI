@@ -37,6 +37,7 @@ on:
           - litellm
           - tika
           - web-session
+          - viz
   push:
     branches: [main]
 
@@ -358,6 +359,9 @@ jobs:
             # Web-session sidecar (#203): our own Node workspace image (not a
             # thin pinned-digest build) - workspace install + tsc, connectors-style.
             web-session)   DOCKERFILE="web-session.Dockerfile" ;;
+            # Frame renderer (#549): full workspace image, next build/start with
+            # the /viz basePath baked via the Dockerfile's VIZ_BASE_PATH default.
+            viz)           DOCKERFILE="viz.Dockerfile" ;;
             *) echo "::error::Unknown component ${{ matrix.component }}"; exit 1 ;;
           esac
 

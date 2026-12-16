@@ -65,7 +65,7 @@ expect_json_valid() {
   fi
 }
 
-ALL='["front-api","front-workers","core","connectors","oauth","egress-proxy","litellm","tika","web-session"]'
+ALL='["front-api","front-workers","core","connectors","oauth","egress-proxy","litellm","tika","web-session","viz"]'
 
 echo "== resolve_build_components.sh mapping tests =="
 
@@ -87,6 +87,12 @@ printf 'web-session/src/adapters.ts\n' >"$FILES"
 run_resolver --push <"$FILES"
 expect_exit_zero
 expect_json '["web-session"]'
+
+echo "-- case 2b: viz tree -> viz only (#549)"
+printf 'viz/app/content/page.tsx\ndockerfiles/viz.Dockerfile\n' >"$FILES"
+run_resolver --push <"$FILES"
+expect_exit_zero
+expect_json '["viz"]'
 
 echo "-- case 3: core tree -> core AND oauth (oauth.Dockerfile copies /core)"
 printf 'core/src/cache.rs\n' >"$FILES"
@@ -134,7 +140,7 @@ echo "-- case 10: root lockfile -> front pair + connectors + web-session"
 printf 'package-lock.json\n' >"$FILES"
 run_resolver --push <"$FILES"
 expect_exit_zero
-expect_json '["front-api","front-workers","connectors","web-session"]'
+expect_json '["front-api","front-workers","connectors","web-session","viz"]'
 
 echo "-- case 11: connectors tree -> connectors only"
 printf 'connectors/src/api_server.ts\n' >"$FILES"
@@ -148,13 +154,13 @@ run_resolver --push <"$FILES"
 expect_exit_zero
 expect_json '["egress-proxy","litellm","tika"]'
 
-echo "-- case 13: build workflow self-change -> all nine"
+echo "-- case 13: build workflow self-change -> all ten"
 printf '.github/workflows/build-aws.yml\n' >"$FILES"
 run_resolver --push <"$FILES"
 expect_exit_zero
 expect_json "$ALL"
 
-echo "-- case 14: shared build-args config -> all nine (every image consumes it)"
+echo "-- case 14: shared build-args config -> all ten (every image consumes it)"
 printf '.github/configs/us-central1/.env.prod\n' >"$FILES"
 run_resolver --push <"$FILES"
 expect_exit_zero
