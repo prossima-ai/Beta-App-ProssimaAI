@@ -66,8 +66,15 @@ gh secret delete DD_API_KEY --repo prossima-ai/Beta-App-ProssimaAI
 ```
 
 Then edit the local operator file `.env.aws-prod-d2.local` (main checkout)
-and delete the two `DATADOG_*` entries — they fed the secret payload that
-`populate_d2_secrets.sh` no longer has a family for.
+and delete all **three** Datadog entries:
+
+- `DD_API_KEY` — the ingestion key, revoked in step 1.
+- `DATADOG_DB_APP_PASSWORD` and `DATADOG_DB_TEMPORAL_PASSWORD` — dead
+  credentials: the `datadog` DB role they authenticated was dropped from
+  all 8 databases by #545. They fed the secret payload that
+  `populate_d2_secrets.sh` no longer has a family for (the script ignores
+  extra entries, so leaving them would not break anything — deleting them
+  is the point).
 
 ## 4. Re-upload the SPA (the visible change)
 

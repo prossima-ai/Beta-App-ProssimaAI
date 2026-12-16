@@ -62,7 +62,8 @@ PAYLOAD` is invalid on this awscli (TAGS only).
 **Datadog-side closure (operator, checklist has exact steps)**: revoke
 API key (7-day restore window; org has NO self-service deletion —
 support ticket per docs.datadoghq.com/account_management), delete
-GitHub secret DD_API_KEY, remove 2 DATADOG_* entries from
+GitHub secret DD_API_KEY, remove all 3 Datadog entries (DD_API_KEY + the
+2 DATADOG_DB_* passwords — dead creds, the DB role left with #545) from
 .env.aws-prod-d2.local, re-upload the SPA (live index.html still loads
 datadog-rum.js until then — AC4 of #392), extension store re-release if
 published. Deliberately KEPT: Datadog MCP-server catalog entry (users
