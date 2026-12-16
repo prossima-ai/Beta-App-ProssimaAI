@@ -72,7 +72,9 @@ resource "aws_db_parameter_group" "app" {
   # postmaster-level GUCs (shared_preload_libraries, pg_stat_statements.max,
   # track_activity_query_size) are STATIC -> pending-reboot; they land at the
   # T2 maintenance-window reboot, not at the parameter-group association
-  # modify. The three dynamic ones apply immediately on association.
+  # modify. The other three (pg_stat_statements.track,
+  # pg_stat_statements.track_utility, track_io_timing) are dynamic GUCs; the
+  # two pg_stat_statements ones apply immediately on association.
   parameter {
     name         = "shared_preload_libraries"
     value        = "pg_stat_statements"
