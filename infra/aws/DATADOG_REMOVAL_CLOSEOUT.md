@@ -39,7 +39,8 @@ text in their definitions — inactive, but readable by anyone with
   Keys → *Revoke*. No restore path.
 - Optional pre/post check: `curl -s -o /dev/null -w '%{http_code}\n' -H
   "DD-API-KEY: <key>" https://api.datadoghq.eu/api/v1/validate` — `200`
-  while live, `401` once revoked. (Paste the key only into the terminal,
+  while live, `401`/`403` once revoked. (Paste the key only into the
+  terminal,
   never into chat or a ticket.)
 
 Reference: Datadog docs — [API and Application Keys](https://docs.datadoghq.com/account_management/api-app-keys/).

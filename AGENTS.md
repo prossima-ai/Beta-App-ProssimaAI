@@ -17,9 +17,10 @@ policy updated; DependencyViolation retry loop broken by revoking the
 rule by hand BEFORE deleting the SG — Terraform ordered the delete ahead
 of the reference update) · **#390** DB footprint dropped LIVE then PR
 **#545** (datadog schema+helpers+privileges from all 8 databases, role
-dropped; **PG16 lesson: `DROP OWNED`/`REASSIGN OWNED` need to run AS the
-role or a superuser — RDS master is CREATEROLE=false, so the SQL does
-catalog-driven explicit REVOKEs + an owned-objects guard instead**;
+dropped; **PG16 lesson: `DROP OWNED`/`REASSIGN OWNED` demand the target
+role's own privileges or true superuser — the RDS master has CREATEROLE
+(so it CAN drop the role) but is neither, so the SQL does catalog-driven
+explicit REVOKEs + an owned-objects guard instead**;
 one-off Fargate harness pattern with secrets-as-task-def, log stream
 `<prefix>/<container>/<task-id>`, containerOverrides.command capped at
 8192 chars) · **#392** browser purge, PR **#546** (SPA RUM loader +

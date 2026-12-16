@@ -1748,7 +1748,8 @@ silent no-op (`print!`, exit 0) is gone.
 ### Readiness probe trends (D3 follow-up #134)
 
 Every `/ready` probe of core-api and oauth emits its duration + outcome
-(`ok` | `error` | `timeout`), service- and dependency-tagged:
+(`ok` | `error` | `timeout` | `shutdown` on the drain arm),
+service- and dependency-tagged:
 
 - **core-api / oauth**: a stable structured log line — `readiness_probe`
   with fields `service`, `dependency`, `outcome`, `duration_ms`. The
@@ -1890,8 +1891,8 @@ rather than tfvars.
   service, and the core S3 storage port.
 - **2026-08-25**: PR #84 merged + its convergence apply — the temporal
   FireLens log-shipping stack became FULLY managed (group + task + secret +
-  policy); it was torn out again in 2026-12 (epic #386) and temporal logs
-  straight to CloudWatch since. The tf.sh temporal park-list is EMPTIED
+  policy); it was reverted to plain awslogs on 2026-11-03 (#388, PR #395)
+  and the remaining integration left with epic #386 in 2026-12. The tf.sh temporal park-list is EMPTIED
   (untargeted applies are safe), and #111 put Temporal on Cloud Map (see
   below). The first unrestricted plan since 2026-08-20 ran clean.
 
@@ -2528,10 +2529,11 @@ external observability service.
 
 **History.** From 2026-08 (temporal, PR #84) and 2026-09 (the app families,
 Phase D8) the fleet shipped its logs through a FireLens router to a
-third-party APM, with an agent sidecar on four services. The app families
-went back to plain `awslogs` during 2026-11/12 and temporal on 2026-12-15;
-the rest of that integration (agent stack, database monitoring objects,
-browser SDK, secrets) was removed under epic #386. The teardown record and
+third-party APM, with an agent sidecar on four services. Temporal went
+back to plain `awslogs` on 2026-11-03 (the #388 revert, PR #395) and the
+app families followed in 2026-11/12; the rest of that integration (agent
+stack, database monitoring objects, browser SDK, secrets) was removed
+under epic #386 in 2026-12. The teardown record and
 the operator's closure checklist are in
 [`DATADOG_REMOVAL_CLOSEOUT.md`](DATADOG_REMOVAL_CLOSEOUT.md).
 
