@@ -27,6 +27,8 @@
 #   egress-proxy               <- egress-proxy/ dockerfiles/egress-proxy.Dockerfile
 #   litellm                    <- litellm/ dockerfiles/litellm.Dockerfile
 #   tika                       <- dockerfiles/tika.Dockerfile (digest-pinned, no tree)
+#   viz                        <- viz/ dockerfiles/viz.Dockerfile
+#                              <- package.json package-lock.json  (root npm ci)
 #   ALL                        <- .github/workflows/build-aws.yml (self)
 #                                 .github/configs/ (build args feed every image)
 #
@@ -51,7 +53,7 @@
 set -euo pipefail
 
 # The workflow's own matrix order - keep both in lockstep.
-CANONICAL="front-api front-workers core connectors oauth egress-proxy litellm tika web-session"
+CANONICAL="front-api front-workers core connectors oauth egress-proxy litellm tika web-session viz"
 
 usage() {
   cat >&2 <<'EOF'
@@ -86,7 +88,7 @@ classify() {
     scripts/db|scripts/db/*)
       SELECTED="front-api front-workers connectors"; RULE="scripts/db (copied by front + connectors)" ;;
     package.json|package-lock.json)
-      SELECTED="front-api front-workers connectors web-session"; RULE="root lockfile (all Node images)" ;;
+      SELECTED="front-api front-workers connectors web-session viz"; RULE="root lockfile (all Node images)" ;;
     # Core workspace: BOTH Rust images build from /core.
     core/*|dockerfiles/core.Dockerfile)
       SELECTED="core oauth"; RULE="core tree (core + oauth both copy /core)" ;;
@@ -102,6 +104,8 @@ classify() {
       SELECTED="litellm"; RULE="litellm config" ;;
     dockerfiles/tika.Dockerfile)
       SELECTED="tika"; RULE="tika.Dockerfile (digest-pinned thin build)" ;;
+    viz/*|dockerfiles/viz.Dockerfile)
+      SELECTED="viz"; RULE="viz tree (viz.Dockerfile COPY surface)" ;;
     *) # docs, infra, tracker files, other workflows: not image inputs.
       SELECTED=""; RULE="" ;;
   esac
