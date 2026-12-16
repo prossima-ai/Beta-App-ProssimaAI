@@ -109,7 +109,11 @@ resource "aws_db_parameter_group" "app" {
   }
   # Not this PG's own setting: RDS supplies track_io_timing=1 at the SYSTEM
   # layer (identical in default.postgres16; `--source user` lists no entry for
-  # it here). pending-reboot mirrors that system record's echo.
+  # it here). pending-reboot mirrors that system record's echo. The GUC itself
+  # is dynamic, and RDS's value is already in effect - no reboot is owed. This
+  # block only becomes a real override if the value below ever differs from
+  # what RDS supplies, and that change is then held until the next reboot,
+  # because pending-reboot is what Terraform sends.
   parameter {
     name         = "track_io_timing"
     value        = "1"
