@@ -72,7 +72,21 @@ resource "aws_db_parameter_group" "app" {
   # postmaster-level GUCs (shared_preload_libraries, pg_stat_statements.max,
   # track_activity_query_size) are STATIC -> pending-reboot; they land at the
   # T2 maintenance-window reboot, not at the parameter-group association
-  # modify. The three dynamic ones apply immediately on association.
+  # modify. The other three (pg_stat_statements.track,
+  # pg_stat_statements.track_utility, track_io_timing) are dynamic GUCs; the
+  # two pg_stat_statements ones apply immediately on association.
+  #
+  # Spell every value and apply_method EXACTLY as RDS echoes it: the provider
+  # persists the echoed form, so any other spelling of the same value is a
+  # perpetual plan diff. The spelling is per parameter, not per type: the
+  # booleans configured here echo numerically (AllowedValues `0,1`), but
+  # track_wal_io_timing echoes `on` - check describe-db-parameters before
+  # adding one. An omitted apply_method means `immediate` (the provider's
+  # default). A configured value that equals RDS's own leaves no user-level
+  # entry in this PG and is echoed from the system / engine-default layer,
+  # whose records ALL carry apply_method=pending-reboot whatever the GUC
+  # (rds.force_ssl, track_activity_query_size and track_io_timing are echoed
+  # that way).
   parameter {
     name         = "shared_preload_libraries"
     value        = "pg_stat_statements"
@@ -94,11 +108,21 @@ resource "aws_db_parameter_group" "app" {
   }
   parameter {
     name  = "pg_stat_statements.track_utility"
-    value = "off"
+    value = "0"
   }
+  # Not this PG's own setting: RDS supplies track_io_timing=1 at the SYSTEM
+  # layer (identical in default.postgres16; on 2026-12-16 `--source user`
+  # listed no entry for it here). pending-reboot mirrors that system record's
+  # echo. The GUC itself is dynamic, and RDS's value was already in effect
+  # (it read `on` on the instance on 2026-12-14) - no reboot is owed. This
+  # block only becomes a real override if the value below ever differs from
+  # what RDS supplies. Such a change is then held until the next reboot - the
+  # wait comes from pending-reboot being what Terraform sends, not from the
+  # parameter.
   parameter {
-    name  = "track_io_timing"
-    value = "on"
+    name         = "track_io_timing"
+    value        = "1"
+    apply_method = "pending-reboot"
   }
 
   # create_before_destroy so a param change that requires a new PG does not
