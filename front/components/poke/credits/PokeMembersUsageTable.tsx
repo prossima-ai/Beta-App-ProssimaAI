@@ -1,5 +1,4 @@
 import { AlertChip } from "@app/components/poke/credits/AlertChip";
-import { CreditStateLogsLink } from "@app/components/poke/credits/CreditStateLogsLink";
 import { GrantFreeCreditsButton } from "@app/components/poke/credits/GrantFreeCreditsButton";
 import { ReconcileCreditStateButton } from "@app/components/poke/credits/ReconcileCreditStateButton";
 import { PokeDataTable } from "@app/components/poke/shadcn/ui/data_table";
@@ -217,7 +216,7 @@ function makeColumns({
       header: "Credit state",
       enableSorting: false,
       cell: ({ row }) => {
-        const { creditState, nearLimit, sId } = row.original;
+        const { creditState, nearLimit } = row.original;
         return (
           <span className="inline-flex items-center gap-2">
             <Chip
@@ -226,11 +225,6 @@ function makeColumns({
               label={creditState}
             />
             {nearLimit && <Chip size="xs" color="warning" label="near limit" />}
-            <CreditStateLogsLink
-              machine="user"
-              workspaceId={owner.sId}
-              userId={sId}
-            />
           </span>
         );
       },

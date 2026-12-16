@@ -1065,9 +1065,8 @@ async function startLitestreamDaemon(
 
 /**
  * Shared pre-sleep failure triage: a sandbox that is already gone is a no-op
- * success; anything else records the failure health metric, logs with the
- * stable "not pausing" message, and propagates the error (the caller must
- * not pause).
+ * success; anything else logs with the stable "not pausing" message and
+ * propagates the error (the caller must not pause).
  */
 function triagePreSleepFailure(
   failure: Result<void, Error>,
@@ -1103,9 +1102,9 @@ function triagePreSleepFailure(
  * reachability proof; the FUSE statfs check is skipped (no mount in this
  * arm's durability path).
  *
- * On any failure the caller must NOT pause. A failure health metric +
- * logger.error with a stable message are emitted — Datadog monitors do the
- * paging. A `SandboxNotFoundError` from the provider is treated as success:
+ * On any failure the caller must NOT pause. triagePreSleepFailure logs
+ * with a stable message — nothing pages on it today (the monitors that
+ * used to are gone), so that message is the signal to alert on. A `SandboxNotFoundError` from the provider is treated as success:
  * the sandbox is already gone, there is nothing left to sync, and exec already
  * marked the row deleted.
  */

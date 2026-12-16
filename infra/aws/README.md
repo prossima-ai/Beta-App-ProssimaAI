@@ -62,10 +62,10 @@ multi-account or regulated-environment isolation forces it.
 `ecr.tf` provisions the image registry that B4's `build-aws.yml` pushes to and
 Phase D's ECS tasks pull from.
 
-- **10 repositories** under `uday/*`: `front-api`, `front-workers`, `core`,
-  `connectors`, `oauth`, `egress-proxy`, `litellm`, `tika`, `web-session`,
-  `datadog-agent` (the DBM thin build, spec #283). SSE-KMS with the foundation
-  CMK; account-wide scan-on-push at **BASIC** (Oct 2026 #269: ENHANCED's
+- **9 repositories** under `uday/*`: `front-api`, `front-workers`, `core`,
+  `connectors`, `oauth`, `egress-proxy`, `litellm`, `tika`, `web-session`.
+  SSE-KMS with the foundation CMK; account-wide scan-on-push at **BASIC**
+  (Oct 2026 #269: ENHANCED's
   per-image Inspector billing outpaced the risk while the lifecycle deletes
   layers within days; flip back when compliance demands deep CVE coverage).
 - **Tag mutability** = `IMMUTABLE_WITH_EXCLUSION` (AWS provider v6): every tag
@@ -1622,10 +1622,7 @@ per use. `TEXT_EXTRACTION_URL` on every consumer family points at tika.
 
 - **Secrets**: 4 D2-family Secrets Manager JSON shells
   (`prossima-prod-secret-{front,core,oauth,connectors}`) created EMPTY by
-  Terraform, plus the single-key `prossima-prod-secret-temporal-datadog`
-  (#84 — the temporal FireLens/DD_API_KEY; its populate family was removed
-  by the Datadog removal #388 and #389 destroys the secret — since then an
-  inert remnant) — no versions in TF,
+  Terraform — no versions in TF,
   so zero secret values ever enter state or plan text. The operator
   populates them once via `scripts/populate_d2_secrets.sh` (reads the
   gitignored `.env*` files + terraform outputs; composes the two `rediss://`
@@ -1750,31 +1747,25 @@ silent no-op (`print!`, exit 0) is gone.
 
 ### Readiness probe trends (D3 follow-up #134)
 
-Every `/ready` probe emits its duration + outcome (`ok` | `error` |
-`timeout`), service- and dependency-tagged:
+Every `/ready` probe of core-api and oauth emits its duration + outcome
+(`ok` | `error` | `timeout` | `shutdown` on the drain arm),
+service- and dependency-tagged:
 
-- **connectors** (has the datadog-agent sidecar): StatsD metrics
-  `healthz.ready.duration_ms` (distribution — the name front-api's probe
-  established) and `healthz.ready.outcome` (counter — new), tags
-  `{service, dependency, outcome}`, plus `healthz.ready.shutdown` on the
-  drain path (front-api's probe emits that one too).
-- **core-api / oauth** (D8 gave them logs-only datadog, no sidecar): a
-  stable structured log line — `readiness_probe` with fields
-  `service`, `dependency`, `outcome`, `duration_ms`. The dependency is
-  one of `database` (gating), `redis` | `elasticsearch` | `qdrant`
-  (reporting-only, D3 follow-up #135), or `none` on the drain arm.
+- **core-api / oauth**: a stable structured log line — `readiness_probe`
+  with fields `service`, `dependency`, `outcome`, `duration_ms`. The
+  dependency is one of `database` (gating), `redis` |
+  `elasticsearch` | `qdrant` (reporting-only, D3 follow-up #135), or
+  `none` on the drain arm.
+- **connectors / front-api**: no per-probe emission. connectors logs
+  `readiness probe: database ping failed` (warn) when its database ping
+  fails; front-api's `/ready` only flips to 503 during the drain window.
+  No service emits probe metrics: the StatsD client that carried them left
+  together with the agent it reported to (#410, #389).
 
-  **Where the lines land (D8 firelens shape):** the app containers' logs
-  ship DIRECTLY to Datadog via the firelens router — the
-  `/aws/ecs/prossima-prod-*` CloudWatch groups carry only the ROUTER's
-  own logs. The trend query for core/oauth is therefore a Datadog log
-  query, e.g. `message:"readiness_probe" service:(core OR oauth)` grouped
-  by service/outcome, with avg/max `duration_ms` facets for the slowness
-  trend. (Run it in the Datadog UI: the logs READ API requires a Datadog
-  application key — the repo provisions only the ingestion API key in
-  `prossima-prod-secret-datadog`, which the v2 search endpoint rejects
-  with Unauthorized.) The CloudWatch Logs Insights equivalent — valid only for a
-  future family whose app logs route to CloudWatch instead of Datadog:
+  **Where the lines land:** every container logs straight to its family's
+  CloudWatch Logs group with the `awslogs` driver — there is no log-router
+  sidecar — so the trend query is a CloudWatch Logs Insights query run over
+  the `core` and `oauth` groups:
 
   ```
   fields @timestamp, service, dependency, outcome, duration_ms
@@ -1899,10 +1890,12 @@ rather than tfvars.
   sandbox kill-switch, env-check coverage, worker supervision, the tika
   service, and the core S3 storage port.
 - **2026-08-25**: PR #84 merged + its convergence apply — the temporal
-  FireLens/Datadog stack is now FULLY managed (group + task + secret +
-  policy), the tf.sh temporal park-list is EMPTIED (untargeted applies are
-  safe), and #111 put Temporal on Cloud Map (see below). The
-  first unrestricted plan since 2026-08-20 ran clean.
+  FireLens log-shipping stack became FULLY managed (group + task + secret +
+  policy); it was reverted to plain awslogs on 2026-11-03 (#388, PR #395)
+  and the remaining integration left with epic #386 in 2026-12. The tf.sh
+  temporal park-list is EMPTIED (untargeted applies are safe), and #111
+  put Temporal on Cloud Map (see below). The first unrestricted plan
+  since 2026-08-20 ran clean.
 
 The original sequence (historical; `temporal_address` and the TARGETED
 constraint are GONE):
@@ -2511,85 +2504,39 @@ PATH/sys.path-stubbed, no AWS); the EventBridge pattern proven with
 `aws events test-event-pattern` against the incident's exact stop strings;
 and a real `./tf.sh plan` whose delta is EXACTLY the D7 surface.
 
-## Phase D8 — Datadog logs (+APM) on every service (`ecs_app.tf`)
+## Logging — plain `awslogs` on every service (`ecs_app.tf`, `temporal.tf`)
 
-> **SUPERSEDED (2026-11-03, #386/#387):** the Datadog integration is being
-> REMOVED — the app families' FireLens wiring is already reverted to plain
-> awslogs (8 of 10 families rolled live; the front pair follows with the
-> Razorpay apply window), and #389 destroys the remaining agent stack.
-> This section is kept as the historical record of what D8 was; the
-> runbook rows below no longer describe the live fleet. The replacement
-> description lands with the removal's docs ticket (#393).
+Every ECS container writes its stdout/stderr straight to CloudWatch Logs
+with the `awslogs` driver. There is no log-router sidecar and no
+third-party log shipping: nothing in a task definition references an
+external observability service.
 
-Every D2-family service ships its container stdout/stderr to Datadog via
-FireLens, generalizing the temporal pattern (PR #84) — see the `(4b)` locals
-in `ecs_app.tf`:
+- **Log groups**: one per family, `/aws/ecs/${name_prefix}-<family>`
+  (`aws_cloudwatch_log_group.d2`, `for_each` over `local.d2_services`;
+  temporal has its own `aws_cloudwatch_log_group.temporal`). Retention is
+  **30 days** everywhere.
+- **Stream prefixes**: the family name, except the two worker families —
+  `front-workers` and `connectors-workers` both log under `workers/`
+  (`local.awslogs_stream_prefix`) — the migration task definitions
+  (`migrate/`) and temporal (`temporal/`, plus `bootstrap/` for its
+  bootstrap task definition). A stream is `<prefix>/<container>/<task-id>`,
+  so Logs Insights `@logStream` (or `aws logs tail`) identifies the exact
+  task.
+- **Older streams**: anything written under a `firelens/` prefix before the
+  revert stays readable in the same group until the 30-day retention ages
+  it out. The imported group `/ecs/ecs-aws-firelens-sidecar-container`
+  (`aws_cloudwatch_log_group.temporal_firelens`) is INERT and deliberately
+  KEPT — imported groups must never be destroyed through Terraform.
 
-- The **app container** logs with driver `awsfirelens`; options carry
-  `Name = "datadog"` (the literal key `Name` is REQUIRED by FireLens config
-  generation — a lowercase `name` fails every task launch with "missing
-  output key Name", the 2026-09-04 connectors crash-loop) and
-  `apikey = "$${DD_API_KEY}"`, resolved by fluent-bit from the ROUTER's env.
-- The **log_router** (`aws-for-fluent-bit:stable`) owns the
-  `firelensConfiguration`; its own logs go to the family's EXISTING
-  CloudWatch group under a `firelens/` stream prefix (reusing the group the
-  execution role already owns = zero IAM changes for logging; the
-  console-default `/ecs/ecs-aws-firelens-sidecar-container` NAME would
-  have needed new grants). That name is NOT unused — temporal's own router
-  writes there (PR #84 adopted the out-of-band group into Terraform as
-  `aws_cloudwatch_log_group.temporal_firelens`); do not delete it.
-- The **datadog-agent** sidecar rides front-api, front-workers, connectors,
-  connectors-workers (APM + live process metrics; `essential = false` —
-  monitoring must never take a service down). core/oauth/tika/litellm are
-  logs-only.
-- The **front pair** also activates dd-trace: `DD_API_KEY` (from the shared
-  datadog secret) + `DD_ENV`/`DD_SERVICE`. The D4-hardened lazy tracer loads
-  only when the key is present; removing the `datadog_tracer_secret` concat
-  from the two front task defs disables it again.
-- The key lives in `prossima-prod-secret-datadog` (never in task-def text);
-  the migrate/diag/bootstrap families deliberately carry NOTHING of this.
-
-**Where logs live now:** app stdout → Datadog ONLY (temporal precedent);
-the router's own diagnostics → CloudWatch `firelens/log_router/<task>` in
-each family group; the agent's → `datadog-agent/<task>`. The app's old CW
-streams stop growing but remain readable (30-day retention).
-
-### Key rotation (operator)
-
-One source value feeds BOTH datadog secrets (temporal's and the shared one):
-
-```bash
-# 1. Rotate in the Datadog UI (Organization Settings → API Keys → New).
-# 2. Put the new key in the operator file, then repopulate:
-#    DD_API_KEY=<new> >> .env.aws-prod-d2.local   (edit, keep one entry)
-./scripts/populate_d2_secrets.sh          # updates temporal-datadog + datadog
-# 3. Re-roll every datadog-carrying service (9 incl. temporal). NOTE:
-#    deploy_gate.sh roll does NOT know temporal (not in its KNOWN_SERVICES)
-#    - roll that one with the raw command:
-for s in tika litellm oauth core connectors-workers connectors \
-         front-api front-workers; do
-  ./scripts/deploy_gate.sh roll "$s"
-done
-aws ecs update-service --cluster prossima-prod-ecs --service prossima-prod-temporal \
-  --force-new-deployment
-```
-
-Until step 3 runs, live tasks keep the OLD key (ECS resolves at start);
-a rejected key shows up as fluent-bit `[error]` retry lines in the
-`firelens/` CW streams, not as task failures.
-
-### Staged rollout / rollback (the 2026-09-04 flow)
-
-Apply task defs targeted (`aws_secretsmanager_secret.d2` +
-`aws_iam_role_policy.d2_execution` + the 8 `aws_ecs_task_definition`s — NOT
-the services), then roll one family at a time with
-`aws ecs update-service --task-definition <family>:<new-revision>` +
-`aws ecs wait services-stable`, lowest-risk first (tika → litellm → oauth →
-core → connectors-workers → connectors → front-api → front-workers).
-Between rolls, check the service events for placement errors and the new
-`firelens/log_router/...` CW stream for fluent-bit `[error]` lines.
-Rollback for any family = point the service back at its previous revision
-(one `update-service` — the old task keeps serving throughout every roll).
+**History.** From 2026-08 (temporal, PR #84) and 2026-09 (the app families,
+Phase D8) the fleet shipped its logs through a FireLens router to a
+third-party APM, with an agent sidecar on four services. Temporal went
+back to plain `awslogs` on 2026-11-03 (the #388 revert, PR #395) and the
+app families followed in 2026-11/12; the rest of that integration (agent
+stack, database monitoring objects, browser SDK, secrets) was removed
+under epic #386 in 2026-12. The teardown record and
+the operator's closure checklist are in
+[`DATADOG_REMOVAL_CLOSEOUT.md`](DATADOG_REMOVAL_CLOSEOUT.md).
 
 ## Browserless — browser-based browsing for the `webbrowser` tool (#182)
 

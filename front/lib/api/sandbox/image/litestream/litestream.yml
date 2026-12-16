@@ -5,7 +5,7 @@
 # daemon write to the unmounted local directory and manage files mid-restore.
 
 # JSON logs (slog): fluent-bit parses the journal MESSAGE with its json
-# parser, so level/msg land as structured fields in Datadog.
+# parser, so level/msg land as structured fields in CloudWatch Logs.
 logging:
   type: json
 

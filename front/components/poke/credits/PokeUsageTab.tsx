@@ -1,5 +1,4 @@
 import { AlertChip } from "@app/components/poke/credits/AlertChip";
-import { CreditStateLogsLink } from "@app/components/poke/credits/CreditStateLogsLink";
 import { PokeAwuUsageFromAnalyticsChart } from "@app/components/poke/credits/PokeAwuUsageFromAnalyticsChart";
 import { PokeMembersUsageTable } from "@app/components/poke/credits/PokeMembersUsageTable";
 import { ReconcileCreditStateButton } from "@app/components/poke/credits/ReconcileCreditStateButton";
@@ -91,7 +90,6 @@ function PokeCreditStatesCard({
             label={poolCreditState}
           />
           <AlertChip alert={poolAlert} label="balance alert" />
-          <CreditStateLogsLink machine="pool" workspaceId={owner.sId} />
           <ReconcileCreditStateButton owner={owner} target="pool" />
         </div>
         <div className="flex items-center gap-2">
@@ -111,7 +109,6 @@ function PokeCreditStatesCard({
             alert={programmaticAlerts.critical}
             label="critical (-10)"
           />
-          <CreditStateLogsLink machine="programmatic" workspaceId={owner.sId} />
           <ReconcileCreditStateButton owner={owner} target="programmatic" />
         </div>
       </div>

@@ -58,11 +58,28 @@ import type { LightWorkspaceType } from "@app/types/user";
 import { isAdmin } from "@app/types/user";
 import { useCallback, useMemo, useState } from "react";
 import type { Fetcher, SWRConfiguration } from "swr";
+import { useSWRConfig } from "swr";
 
 export type MCPConnectionType = {
   useCase: MCPOAuthUseCase;
   connectionId: string;
 };
+
+/**
+ * Cache-key prefix of the cross-space MCP server views listings (full and JIT
+ * variants). Exported so the invalidation in useMutateMCPServersViewsForAdmin
+ * cannot drift from the hooks that build these keys.
+ */
+export function mcpViewsListCacheKeyPrefix(owner: LightWorkspaceType) {
+  return `/api/w/${owner.sId}/mcp/views`;
+}
+
+export function mcpViewsListCacheKeyFilter(owner: LightWorkspaceType) {
+  const prefix = mcpViewsListCacheKeyPrefix(owner);
+  return (key: unknown): boolean =>
+    typeof key === "string" &&
+    (key.startsWith(`${prefix}?`) || key.startsWith(`${prefix}/`));
+}
 
 export function useMutateMCPServersViewsForAdmin(owner: LightWorkspaceType) {
   const { spaces } = useSpacesAsAdmin({
@@ -78,12 +95,20 @@ export function useMutateMCPServersViewsForAdmin(owner: LightWorkspaceType) {
     disabled: true,
     owner,
   });
+  const { mutate: globalMutate } = useSWRConfig();
 
   return {
     mutate: useCallback(async () => {
       await mutateMCPServerViews();
       await mutateMCPServers();
-    }, [mutateMCPServerViews, mutateMCPServers]),
+      // The cross-space views listings read their own cache keys; without
+      // this, tools created/deleted/connected here leave every mounted picker
+      // (agent builder, skill builder, conversation pickers) stale until a
+      // full page reload.
+      await globalMutate(mcpViewsListCacheKeyFilter(owner), undefined, {
+        revalidate: true,
+      });
+    }, [mutateMCPServerViews, mutateMCPServers, globalMutate, owner]),
   };
 }
 
@@ -1261,7 +1286,7 @@ function useMCPServerViewsFromSpacesBase(
   const spaceIds = spaces.map((s) => s.sId).join(",");
   const availabilitiesParam = availabilities.join(",");
 
-  const url = `/api/w/${owner.sId}/mcp/views?spaceIds=${spaceIds}&availabilities=${availabilitiesParam}`;
+  const url = `${mcpViewsListCacheKeyPrefix(owner)}?spaceIds=${spaceIds}&availabilities=${availabilitiesParam}`;
   const { data, error, mutate } = useSWRWithDefaults(url, configFetcher, {
     ...swrOptions,
     ...(!spaces.length ? { disabled: true } : {}),
@@ -1304,7 +1329,7 @@ export function useJITMCPServerViewsFromSpaces(
 
   const spaceIds = spaces.map((s) => s.sId).join(",");
 
-  const url = `/api/w/${owner.sId}/mcp/views/jit?spaceIds=${spaceIds}`;
+  const url = `${mcpViewsListCacheKeyPrefix(owner)}/jit?spaceIds=${spaceIds}`;
   const { data, error, mutate } = useSWRWithDefaults(url, configFetcher, {
     ...swrOptions,
     ...(!spaces.length ? { disabled: true } : {}),

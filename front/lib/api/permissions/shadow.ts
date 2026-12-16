@@ -8,12 +8,13 @@ import { normalizeError } from "@app/types/shared/utils/error_utils";
  * Shadow-compare machinery for the group_permissions rollout.
  *
  * Every later phase runs the legacy permission check and the new group_permissions check side by
- * side, serves the legacy result, and logs mismatches so a Datadog monitor can confirm parity
+ * side, serves the legacy result, and logs mismatches so a log-based monitor can confirm parity
  * before we flip. The candidate is only evaluated when the feature flag is enabled for the
  * workspace, so shadowing is per-workspace and reverts instantly by toggling the flag off.
  */
 
-// The literal message is the Datadog monitor key — keep it stable.
+// The literal message is what a log-based monitor keys on, and shadow.test.ts
+// asserts it — keep it stable.
 const SHADOW_MISMATCH_MESSAGE = "group_permissions_shadow_mismatch";
 
 // Logged when the candidate check itself throws (it must never break the served legacy path).

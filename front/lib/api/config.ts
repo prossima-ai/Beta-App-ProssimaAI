@@ -588,8 +588,8 @@ const config = {
   },
   // Opt-in telemetry. WORKER_METRICS_OTEL_URL: OTLP gRPC endpoint for the
   // Temporal worker runtime's metrics exporter (start_worker.ts). Unset by
-  // default — the historical hard-coded endpoint was a Kubernetes-side
-  // Datadog agent that does not exist in ECS or local dev.
+  // default — set it only when an OTLP endpoint actually exists to receive
+  // the metrics (an unset endpoint historically errored per-scrape).
   getOptionalWorkerMetricsOtelUrl: (): string | undefined => {
     return EnvironmentConfig.getOptionalEnvVariable("WORKER_METRICS_OTEL_URL");
   },
