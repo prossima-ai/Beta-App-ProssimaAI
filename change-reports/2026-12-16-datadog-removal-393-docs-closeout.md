@@ -298,12 +298,14 @@ each:
    delegated them to the #392 thread).
 6. `3ca56744e4` — README history-entry line re-wrapped (nit).
 
-**Still open — Gap 6 (question):** the Danger check FAILS because the
+**Gap 6 (question → resolved):** the Danger check failed because the
 fact-check commit touched `front/lib/api/sandbox/image/litestream/
 litestream.yml` (comment-only) and the sandbox-image guard fires on any
-touch of that directory. Resolution needs the author's call: add the
-`sandbox-image-ack` label (the guard's designed acknowledgment; no
-bump/kill owed until a real image rebuild) or revert the single hunk.
+touch of that directory. Resolved with the author's call: the
+`sandbox-image-ack` label is added (the guard's designed acknowledgment).
+No image bump or `/poke/kill` is owed NOW — the litestream.yml edit is a
+comment and reaches production only if/when the template next rebuilds,
+at which point the normal bump + kill process applies (the E5-era rule).
 
 Dropped findings, with reasons: the rebrand-doc edit and the conditional
 `workflow/view.tsx` Links row flagged as "scope creep" — the former is
