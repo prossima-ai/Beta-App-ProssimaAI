@@ -29,8 +29,9 @@ Organization Settings → Audit Events (and the Usage page for anomalous
 volume) for any use of the API key you cannot attribute. The key has two
 real exposure paths: it sat in **pushed git history** (the rebrand env
 backups — see `UDAY_REBRAND_CUTOVER.md`'s exposure inventory) and it is
-embedded in two **deregistered** task-def revisions (`prossima-prod-
-temporal:5`, `:6`). Once revoked, the evidence is unreachable; once the
+embedded in two **deregistered** task-def revisions
+(`prossima-prod-temporal:5`, `:6`). Once revoked, the evidence is
+unreachable; once the
 org closes (step 2), it is gone. If the org's plan has no audit trail,
 note that and proceed.
 
@@ -148,8 +149,8 @@ Slack message-formatter fixtures (`front/lib/api/actions/servers/slack/`,
 
 **History comments — naming what left and when** (kept so the next reader
 knows why the shape is what it is): `infra/aws/{ecr,ecs_app,temporal}.tf`,
-`infra/aws/tf.sh`, `check_d2_secret_contract.sh`, `front/logger/
-clientLogger.ts`, `marketing/logger/clientLogger.ts`,
+`infra/aws/tf.sh`, `check_d2_secret_contract.sh`,
+`front/logger/clientLogger.ts`, `marketing/logger/clientLogger.ts`,
 `front/lib/resources/storage/index.ts`, `front/start_worker.ts`,
 `sparkle/src/lib/reportClientError.ts` — mostly comment sites this PR
 rewrote; the rewrites name Datadog once, as the thing that went away.
