@@ -93,12 +93,17 @@ resource "aws_db_parameter_group" "app" {
     value = "ALL"
   }
   parameter {
-    name  = "pg_stat_statements.track_utility"
-    value = "off"
+    name = "pg_stat_statements.track_utility"
+    # "0", not "off": RDS DescribeDBParameters echoes the numeric form, so the
+    # spelled form reads as a perpetual plan diff.
+    value = "0"
   }
   parameter {
     name  = "track_io_timing"
-    value = "on"
+    value = "1"
+    # Matches what RDS recorded at creation and echoes back — omitting it
+    # defaults to immediate and reads as a perpetual plan diff.
+    apply_method = "pending-reboot"
   }
 
   # create_before_destroy so a param change that requires a new PG does not
