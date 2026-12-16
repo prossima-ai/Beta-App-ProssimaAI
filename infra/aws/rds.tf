@@ -75,6 +75,15 @@ resource "aws_db_parameter_group" "app" {
   # modify. The other three (pg_stat_statements.track,
   # pg_stat_statements.track_utility, track_io_timing) are dynamic GUCs; the
   # two pg_stat_statements ones apply immediately on association.
+  #
+  # Spell every value and apply_method EXACTLY as RDS echoes it: the provider
+  # persists the echoed form, so any other spelling is a perpetual plan diff.
+  # Booleans echo as 0/1 (AllowedValues is `0,1`), not off/on. A configured
+  # value that equals RDS's own leaves no user-level entry in this PG and is
+  # echoed from the system / engine-default layer, whose records ALL carry
+  # apply_method=pending-reboot whatever the GUC - which is why track_io_timing
+  # is pinned that way below. (rds.force_ssl and track_activity_query_size are
+  # echoed the same way.)
   parameter {
     name         = "shared_preload_libraries"
     value        = "pg_stat_statements"
@@ -95,16 +104,15 @@ resource "aws_db_parameter_group" "app" {
     value = "ALL"
   }
   parameter {
-    name = "pg_stat_statements.track_utility"
-    # "0", not "off": RDS DescribeDBParameters echoes the numeric form, so the
-    # spelled form reads as a perpetual plan diff.
+    name  = "pg_stat_statements.track_utility"
     value = "0"
   }
+  # Not this PG's own setting: RDS supplies track_io_timing=1 at the SYSTEM
+  # layer (identical in default.postgres16; `--source user` lists no entry for
+  # it here). pending-reboot mirrors that system record's echo.
   parameter {
-    name  = "track_io_timing"
-    value = "1"
-    # Matches what RDS recorded at creation and echoes back — omitting it
-    # defaults to immediate and reads as a perpetual plan diff.
+    name         = "track_io_timing"
+    value        = "1"
     apply_method = "pending-reboot"
   }
 
