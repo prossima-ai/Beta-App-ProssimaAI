@@ -51,6 +51,19 @@ locals {
   # leg (outputs below carry the exact records; the app/connectors cert
   # precedents).
   egress_hostname = "sandbox-egress.${local.app_domain}"
+
+  # THE one number for the egress AZ spread: it drives aws_eip.egress count,
+  # the NLB node placement (public[0..n-1] via subnet_mapping) AND the
+  # egress-proxy service subnet pin (network_configuration below). Two, not
+  # az_count=3: the account EIP quota is 8 with 6 already allocated (3 NAT
+  # gateways + 3 in use) — found live at the first E6 apply
+  # (AddressLimitExceeded). A quota bump or an EIP retirement elsewhere
+  # restores the 3-AZ spread by changing ONLY this (plus the allowlist/DNS
+  # contract, which names the EIP addresses themselves). The service MUST
+  # follow the NLB's AZs: NLB target health is evaluated from the node in
+  # the target's own AZ, so a task placed in an AZ with no NLB node can
+  # never pass the health check (the 2026-12-17 arm64-flip incident).
+  egress_az_count = 2
 }
 
 # (1) Elastic IPs — one per NLB node (subnet_mapping below), attached at
@@ -60,14 +73,13 @@ locals {
 # by resolved IP. EIPs are free while ATTACHED — the unattached-EIP cost
 # finding from the 2026-09 cost audit does not apply to these.
 #
-# TWO nodes, not az_count=3: the account's EIP quota is 8 and 6 are already
-# allocated (3 NAT gateways + 3 in use), leaving room for exactly 2 — found
-# live at the first E6 apply (AddressLimitExceeded). With desired_count=1
-# the third node adds nothing today; revisit at the post-soak review (a
-# quota bump or an EIP retirement elsewhere restores the 3-AZ spread — one
-# number here plus the allowlist/DNS pin).
+# TWO nodes, not az_count=3 (the quota math lives on local.egress_az_count).
+# With desired_count=1 the third node adds nothing today; revisit at the
+# post-soak review — a quota bump or an EIP retirement elsewhere restores
+# the 3-AZ spread by changing ONLY local.egress_az_count (EIPs, NLB nodes
+# and the service subnet pin move together).
 resource "aws_eip" "egress" {
-  count  = 2
+  count  = local.egress_az_count
   domain = "vpc"
 
   tags = merge(local.common_tags, {
@@ -371,7 +383,18 @@ resource "aws_ecs_service" "egress_proxy" {
   health_check_grace_period_seconds = 120
 
   network_configuration {
-    subnets          = aws_subnet.private[*].id
+    # PINNED to the NLB's two AZs (cost-400 phase 3b, live-found 2026-12-17):
+    # the arm64 flip's first task landed in ap-southeast-2c — an AZ with no
+    # NLB node — and could never pass the target-group health check (NLB
+    # target health is evaluated from the node in the target's OWN AZ;
+    # cross-zone routing only forwards to targets that are ALREADY healthy),
+    # so ECS flip-flopped deployments while the old x86 task kept serving.
+    # az_names[0]/[1] = the two AZs the egress EIPs/NLB nodes sit in.
+    # Latent for every restart before this — ECS placement had simply been
+    # lucky. Count comes from local.egress_az_count: the EIP/NLB node
+    # spread and this pin move together, so the service ALWAYS sits in
+    # AZs that have an NLB node.
+    subnets          = slice(aws_subnet.private[*].id, 0, local.egress_az_count)
     security_groups  = [aws_security_group.d2_app_task.id]
     assign_public_ip = false
   }

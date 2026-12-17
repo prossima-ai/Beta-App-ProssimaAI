@@ -5374,3 +5374,56 @@ env-backup values (write-secret -> restart -> verify), connector retry-loop
 tickets (googleDrive-IncrementalSync-3 at attempt 10k+, githubProcessIndexFile
 Activity), workflow_not_found project notifications, 103 stuck agent messages,
 GuardDuty on, GitHub secret scanning + push protection.
+
+## COST-400 PHASE 3b DEPLOYED — all 11 services ARM64 + 4 on Fargate Spot, live end-to-end; the flip EXPOSED a latent egress AZ bug (fixed + pinned): NLB target health is evaluated from the node in the TARGET's own AZ — an AZ-c task can never pass against the 2-AZ egress NLB (added 2026-12-17)
+
+**The deploy (waves, all verified live)**: merged PR #572 → the full matrix built
+both arches green (22 jobs) → `:latest-arm64` verified in all 10 repos →
+WAVE 1 = Spot+ARM on connectors-workers/tika/web-session/viz (steady, e.g.
+tika's live task = `ARM64 / uday/tika:latest-arm64 / FARGATE_SPOT`) →
+WAVE 2 = ARM on front-api/front-workers/core/oauth/litellm/connectors/
+egress-proxy + the 3 migrate defs (11/12 steady; egress fought back — see
+below). Final census: 12/12 on ARM64 revisions, 4 on FARGATE_SPOT, 0 alarms,
+healthz 200. Projected gross: ~$396/mo (ARM −$35, spot −$19, tika mem −$6.9
+on top of 3a + po-management → 531 − 134).
+
+**THE LATENT BUG THE FLIP EXPOSED (worth its own read)**: egress-proxy's new
+arm64 task landed in **ap-southeast-2c** — the egress NLB spans AZs a+b only
+(2 EIPs) — and NEVER passed the target-group health check (HTTP:8080 /ready),
+despite the proxy's listeners being up in 5s (logs prove it). ECS flip-flopped
+deployments while the ACTIVE x86 task kept serving (zero outage — the split
+deployment design held). Root cause: **NLB target health is evaluated from the
+node in the target's own AZ; cross-zone routing forwards only to targets that
+are ALREADY healthy** — a target in an AZ with no NLB node can never become
+healthy. The file's E6-era comment knew the single-task/AZ coupling but the
+service still declared `subnets = aws_subnet.private[*]` (3 AZs) — latent for
+EVERY restart; x86 placement had simply been lucky. **Fix**: egress service
+subnets pinned to private[0]+private[1] (= the EIP/NLB AZs), applied live,
+:7 went healthy in AZ-b, old :6 drained; follow-up PR
+ws-4/cost-400-phase3b-egress-azpin. Same latent class to audit elsewhere:
+ANY service behind a <all-AZs LB must pin subnets to the LB's AZs.
+
+**Wave-apply gotchas**: (1) the AWS provider refuses a
+capacity_provider_strategy update without `force_new_deployment = true`
+(plan error, live) — added to the 4 converted services (no-op applies never
+touch the service, so no churn). (2) The wave-1 plan carried 18 ECR repo
+"updates" — NOT stowaways but REQUIRED convergence: main's
+`image_tag_mutability_exclusion_filter` = `latest*` (wildcard, from the
+tf-catchup ECR guard) while live repos had exact `latest`; without it the
+NEXT `latest-arm64` roll fails immutability (the first push created the tag
+before the exclusion mattered). The drift was invisible until a targeted
+plan pulled the repos in through `local.ecr_registry` dependencies.
+(3) `describe-tasks --tasks <20-char-truncated-id>` silently returns nulls —
+print FULL ARNs (burned 20 min on a phantom task). (4) ECS split deployments
+(ROLL_FORWARD + ACTIVE) mean a failing new def does NOT take the service
+down — the old deployment keeps serving; read
+`deployments[].status/runningCount` not just `runningCount`.
+ (5) Member-account snapshot cleanup (operator word, same day): 9
+`cost400-pre-terminate` EBS snapshots (114 GB us-east-1 ×7 + 28 GB
+ap-south-1 ×2) + 2 RDS finals deleted (−$11/mo → projected gross
+~$385/mo); **KEPT `po-management-final-20261217`** (the po-management
+rollback, ~$1.9/mo until the operator drops it). API catch worth keeping:
+automated `rds:database-1-*` dailies are RETENTION-MANAGED — they
+SURVIVED their instance's deletion and `delete-db-snapshot` CANNOT remove
+them; they self-expire on the 7-day clock (~one/day, gone by ~Dec 24,
+~$0.50/day until then — expect a ~$4 CE gap vs projections that week).
