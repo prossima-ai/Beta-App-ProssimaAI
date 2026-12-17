@@ -5418,3 +5418,12 @@ print FULL ARNs (burned 20 min on a phantom task). (4) ECS split deployments
 (ROLL_FORWARD + ACTIVE) mean a failing new def does NOT take the service
 down — the old deployment keeps serving; read
 `deployments[].status/runningCount` not just `runningCount`.
+ (5) Member-account snapshot cleanup (operator word, same day): 9
+`cost400-pre-terminate` EBS snapshots (114 GB us-east-1 ×7 + 28 GB
+ap-south-1 ×2) + 2 RDS finals deleted (−$11/mo → projected gross
+~$385/mo); **KEPT `po-management-final-20261217`** (the po-management
+rollback, ~$1.9/mo until the operator drops it). API catch worth keeping:
+automated `rds:database-1-*` dailies are RETENTION-MANAGED — they
+SURVIVED their instance's deletion and `delete-db-snapshot` CANNOT remove
+them; they self-expire on the 7-day clock (~one/day, gone by ~Dec 24,
+~$0.50/day until then — expect a ~$4 CE gap vs projections that week).
