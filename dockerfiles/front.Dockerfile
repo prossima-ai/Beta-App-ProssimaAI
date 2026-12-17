@@ -133,8 +133,13 @@ ENV NEXT_PUBLIC_NOVU_APPLICATION_IDENTIFIER=$NEXT_PUBLIC_NOVU_APPLICATION_IDENTI
 ENV NEXT_PUBLIC_NOVU_API_URL=$NEXT_PUBLIC_NOVU_API_URL
 ENV NEXT_PUBLIC_NOVU_WEBSOCKET_API_URL=$NEXT_PUBLIC_NOVU_WEBSOCKET_API_URL
 
-# Preload jemalloc for all processes:
-ENV LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libjemalloc.so.2
+# Preload jemalloc for all processes. The symlink is arch-correct at build
+# time (cost-400 phase 3b: this image now builds for amd64 AND arm64 — the
+# Debian multiarch dir differs per arch, and the old hardcoded x86_64 path
+# broke the arm64 build's runtime with "cannot preload").
+RUN ln -s "/usr/lib/$(dpkg --print-architecture)-linux-gnu/libjemalloc.so.2" \
+      /usr/local/lib/libjemalloc.so.2
+ENV LD_PRELOAD=/usr/local/lib/libjemalloc.so.2
 
 CMD ["node", "--enable-source-maps", "dist/start_worker.js"]
 
@@ -231,7 +236,11 @@ ENV NEXT_PUBLIC_NOVU_WEBSOCKET_API_URL=$NEXT_PUBLIC_NOVU_WEBSOCKET_API_URL
 # externalized requires from the esbuild bundle resolve at runtime.
 ENV NODE_PATH=/app/front/node_modules
 
-ENV LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libjemalloc.so.2
+# jemalloc via the same build-time symlink as the workers stage (arch-correct;
+# the old hardcoded x86_64 path broke on arm64).
+RUN ln -s "/usr/lib/$(dpkg --print-architecture)-linux-gnu/libjemalloc.so.2" \
+      /usr/local/lib/libjemalloc.so.2
+ENV LD_PRELOAD=/usr/local/lib/libjemalloc.so.2
 
 ARG COMMIT_HASH
 # Runtime commit for /api/healthz/ready (lib/commit-hash.ts reads
