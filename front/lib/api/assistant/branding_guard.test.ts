@@ -122,6 +122,7 @@ describe("branding guard — model-visible layer (spec #405)", () => {
       "lib/api/assistant/global_agents/configurations/helper_prompt.ts",
       "lib/api/assistant/global_agents/configurations/uday/uday.ts",
       "lib/api/assistant/global_agents/configurations/uday/deep-dive.ts",
+      "lib/api/assistant/identity_rule.ts",
     ];
     const offenders: string[] = [];
     for (const relativePath of promptCatalogFiles) {

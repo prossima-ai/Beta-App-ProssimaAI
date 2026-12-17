@@ -27,6 +27,7 @@ import {
 import { FILES_SERVER_NAME } from "@app/lib/api/actions/servers/files/metadata";
 import { citationMetaPrompt } from "@app/lib/api/assistant/citations";
 import { isUdayLikeAgent } from "@app/lib/api/assistant/global_agents/prompt_context";
+import { PRODUCT_IDENTITY_RULE } from "@app/lib/api/assistant/identity_rule";
 import { TRUNCATED_SNIPPET_SIZE } from "@app/lib/api/files/snippet";
 import type {
   StructuredSystemPrompt,
@@ -356,6 +357,10 @@ export function constructGuidelinesSection({
     'When rendering markdown images, always use the file id of the image, which can be extracted from the corresponding `<attachment id="{FILE_ID}" type... title...>` tag in the conversation history. ' +
     'Also, always use the file title which can similarly be extracted from the same `<attachment id... type... title="{TITLE}">` tag in the conversation history.' +
     "\nEvery image markdown should follow this pattern ![{TITLE}]({FILE_ID}).\n";
+
+  // Last in the guidelines, not last in the prompt: the tools and context
+  // sections still follow it in both output forms.
+  guidelinesSection += `\n${PRODUCT_IDENTITY_RULE}\n`;
 
   return guidelinesSection;
 }

@@ -3,6 +3,7 @@ import {
   globalAgentInjectsUserContext,
   globalAgentInjectsWorkspaceContext,
 } from "@app/lib/api/assistant/global_agents/prompt_context";
+import { PRODUCT_IDENTITY_RULE } from "@app/lib/api/assistant/identity_rule";
 import {
   normalizePrompt,
   systemPromptToText,
@@ -717,6 +718,46 @@ describe("constructPromptMultiActions - system prompt stability", () => {
     expect(text).toContain("## SKILLS");
     expect(text).toContain("### SYSTEM SKILLS");
     expect(text).toContain(discoverSkills.instructions);
+  });
+
+  it("should include the product identity rule for a regular (workspace-created) agent", () => {
+    // The flat prompt form every workspace-created agent uses.
+    const sections = constructPromptMultiActions(authenticator1, {
+      userMessage: userMessage1,
+      agentConfiguration: withoutModel(agentConfig1),
+      modelInfo: agentLoopModel(agentConfig1, modelConfig),
+      hasAvailableActions: true,
+      systemSkills: [],
+    });
+
+    const { instructions, sharedContext } = normalizePrompt(sections);
+    expect(instructions).toHaveLength(0);
+    const guidelines = sharedContext.find((s) =>
+      s.content.includes("# GUIDELINES")
+    );
+    expect(guidelines?.content).toContain(PRODUCT_IDENTITY_RULE);
+  });
+
+  it("should include the product identity rule for the inbuilt agent (cached-instructions form)", () => {
+    // Uday-like agents get the structured form; the rule must live in the
+    // long-lived instructions tier so it is cached with the rest.
+    const udayConfig = {
+      ...agentConfig1,
+      sId: GLOBAL_AGENTS_SID.UDAY,
+      scope: "global" as const,
+    };
+
+    const sections = constructPromptMultiActions(authenticator1, {
+      userMessage: userMessage1,
+      agentConfiguration: withoutModel(udayConfig),
+      modelInfo: agentLoopModel(agentConfig1, modelConfig),
+      hasAvailableActions: true,
+      systemSkills: [],
+    });
+
+    const { instructions } = normalizePrompt(sections);
+    expect(instructions).toHaveLength(1);
+    expect(instructions[0].content).toContain(PRODUCT_IDENTITY_RULE);
   });
 });
 
