@@ -371,7 +371,16 @@ resource "aws_ecs_service" "egress_proxy" {
   health_check_grace_period_seconds = 120
 
   network_configuration {
-    subnets          = aws_subnet.private[*].id
+    # PINNED to the NLB's two AZs (cost-400 phase 3b, live-found 2026-12-17):
+    # the arm64 flip's first task landed in ap-southeast-2c — an AZ with no
+    # NLB node — and could never pass the target-group health check (NLB
+    # target health is evaluated from the node in the target's OWN AZ;
+    # cross-zone routing only forwards to targets that are ALREADY healthy),
+    # so ECS flip-flopped deployments while the old x86 task kept serving.
+    # az_names[0]/[1] = the two AZs the egress EIPs/NLB nodes sit in.
+    # Latent for every restart before this — ECS placement had simply been
+    # lucky. Keep this in sync if aws_eip.egress count changes.
+    subnets          = [aws_subnet.private[0].id, aws_subnet.private[1].id]
     security_groups  = [aws_security_group.d2_app_task.id]
     assign_public_ip = false
   }
