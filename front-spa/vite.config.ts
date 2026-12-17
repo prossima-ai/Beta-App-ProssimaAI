@@ -260,6 +260,22 @@ export default defineConfig(({ mode }) => {
     );
   }
 
+  // Vite follows an already-set NODE_ENV over the build mode. With NODE_ENV=development
+  // in the environment a "production" build still succeeds, but silently bundles
+  // React's development runtime: dev-only warnings, jsxDEV calls that carry absolute
+  // build paths into the bundle, and about 12% more JS. Sourcing the repo's root .env
+  // to pick up a build-time key does exactly that (it sets NODE_ENV=development), so
+  // fail loud rather than ship it. Unset is fine: Vite then sets it from the mode.
+  const nodeEnv = process.env.NODE_ENV;
+  if (mode === "production" && nodeEnv && nodeEnv !== "production") {
+    throw new Error(
+      `NODE_ENV is "${nodeEnv}" but the build mode is "production": Vite honours the preset NODE_ENV, ` +
+        'so the build would bundle React in development mode. Unset NODE_ENV (or set it to "production") ' +
+        "before building. Usual cause: sourcing the repository's root .env for a build-time key — it also sets " +
+        "NODE_ENV=development. Pass only the keys the build needs (scripts/package-hostinger.mjs does this)."
+    );
+  }
+
   // Map NEXT_PUBLIC_* env vars to process.env.NEXT_PUBLIC_* for compatibility
   const envVarDefines: Record<string, string> = {};
   for (const key of Object.keys(env)) {
