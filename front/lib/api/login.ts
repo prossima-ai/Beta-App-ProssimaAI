@@ -3,6 +3,7 @@ import {
   emitAuditLogEventDirect,
 } from "@app/lib/api/audit/workos_audit";
 import config from "@app/lib/api/config";
+import { maybeResetDemoUserToFactory } from "@app/lib/api/demo_user";
 import { makeEnterpriseConnectionInitiateLoginUrl } from "@app/lib/api/enterprise_connection";
 import {
   isSameLogicalRegion,
@@ -322,7 +323,19 @@ export async function performLogin(
     };
   }
 
-  const isFirstLogin = user.lastLoginAt === null;
+  // Demo users: factory-reset their demo workspace before the first-login
+  // computation, so every login of the demo account re-arms the complete
+  // onboarding experience.
+  let demoResetRan = false;
+  if (targetWorkspace) {
+    demoResetRan = await maybeResetDemoUserToFactory({
+      user,
+      workspace: targetWorkspace,
+      externalUser: session.user,
+    });
+  }
+
+  const isFirstLogin = user.lastLoginAt === null || demoResetRan;
 
   const redirectOptions: Parameters<typeof buildPostLoginUrl>[1] = {
     welcome: isFirstLogin,

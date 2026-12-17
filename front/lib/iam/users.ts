@@ -16,7 +16,10 @@ import { FileModel } from "@app/lib/resources/storage/models/files";
 import { KeyModel } from "@app/lib/resources/storage/models/keys";
 import { generateRandomModelSId } from "@app/lib/resources/string_ids_server";
 import { UserResource } from "@app/lib/resources/user_resource";
-import { guessFirstAndLastNameFromFullName } from "@app/lib/user";
+import {
+  guessFirstAndLastNameFromFullName,
+  softHtmlEscape,
+} from "@app/lib/user";
 import logger from "@app/logger/logger";
 import type { Result } from "@app/types/shared/result";
 import { Err, Ok } from "@app/types/shared/result";
@@ -70,14 +73,6 @@ export async function syncCustomAttributesToUserMetadata(
       }
     }
   }
-}
-
-/**
- * Soft HTML escaping that prevents HTML tag injection while preserving apostrophes and other common characters.
- * Only escapes < and > which are the minimal characters needed to prevent HTML tag injection.
- */
-function softHtmlEscape(str: string): string {
-  return str.replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 export async function fetchUserFromSession(session: SessionWithUser) {

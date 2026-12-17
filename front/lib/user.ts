@@ -22,6 +22,15 @@ export async function setUserMetadataFromClient(metadata: UserMetadataType) {
   return;
 }
 
+/**
+ * Soft HTML escaping that prevents HTML tag injection while preserving
+ * apostrophes and other common characters. Only escapes < and > which are
+ * the minimal characters needed to prevent HTML tag injection.
+ */
+export const softHtmlEscape = (str: string): string => {
+  return str.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+};
+
 export const guessFirstAndLastNameFromFullName = (
   fullName: string
 ): { firstName: string; lastName: string | null } => {

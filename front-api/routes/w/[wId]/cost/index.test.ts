@@ -37,6 +37,10 @@ const OTHER = "266735844563";
 // Facts are seeded through today, so the period ends today: the model usage
 // the test records "now" then falls inside it.
 const LATEST_DATA_DAY = new Date().toISOString().slice(0, 10);
+// The dashboard's default view reports the month of the period end day
+// (today), so the default-saved manual entry must live in the current
+// month for the default-view assertions to see it.
+const CURRENT_MONTH_START = `${LATEST_DATA_DAY.slice(0, 7)}-01`;
 
 function dashboardUrl(wId: string, query = "") {
   return `/api/w/${wId}/cost${query}`;
@@ -65,7 +69,7 @@ async function adminWithFlag(role: "admin" | "user" | "builder" = "admin") {
 function putBody(overrides: Record<string, unknown> = {}) {
   return {
     platform: "hostinger",
-    month: "2026-11-01",
+    month: CURRENT_MONTH_START,
     amountUsd: 12.5,
     originalAmount: 999,
     originalCurrency: "INR",
@@ -528,7 +532,7 @@ describe("PUT /api/w/:wId/cost/manual-entries", () => {
     expect(await response.json()).toEqual({
       entry: {
         platform: "hostinger",
-        month: "2026-11-01",
+        month: CURRENT_MONTH_START,
         amountMicroUsd: 12_500_000,
         originalAmount: 999,
         originalCurrency: "INR",
@@ -632,7 +636,7 @@ describe("DELETE /api/w/:wId/cost/manual-entries", () => {
   it("removes the amount and says honestly when there was none", async () => {
     const owner = await adminWithFlag();
     await honoApp.request(manualEntriesUrl(owner.sId), putInit(putBody()));
-    const query = "?platform=hostinger&month=2026-11-01";
+    const query = `?platform=hostinger&month=${CURRENT_MONTH_START}`;
 
     const removed = await honoApp.request(manualEntriesUrl(owner.sId, query), {
       method: "DELETE",
