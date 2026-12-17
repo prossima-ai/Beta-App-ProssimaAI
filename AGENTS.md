@@ -1043,6 +1043,122 @@ gotchas for implementation:** webhook endpoints must answer on 80/443
 keys/256 chars per value; duplicate reference_id → 400 (unique by
 construction via credit-row id).
 
+## TENDER AGENT PROGRAM COMPLETE — doc-collector v1→v14 + comparative-analyst v1→v3, model allocation (4× glm-4-7-flash + nova-lite), org-docs folder; the MEMORY-TOOLS AMBIENT-ASSEMBLY P1 (every "saved to memory" was narration only); change reports committed on PR #331 (added 2026-10-26)
+
+**The arc (all swaps = the enable_email.py DB-swap pattern: snapshot →
+guards → one transaction → post-checks; artifacts in
+`.scratch/doc-collector/`, untracked by convention).** v1 (Oct-12, recorded
+below) → **v2** JOB D fit check (Oct-13) → **v3** JOB E L1 price desk →
+**v4** JOB F EMD tracker → **v5** checklist-driven JOB D (CHK ledger lines +
+`pod/doc-compliance.csv`) → **v6** the memory fix (below, Oct-17) → **v7**
+fit-first reorder + JOB G bid-status follow-up (Oct-19) → **v8** the
+operator's refined workflow (Oct-25: org-papers fit gate BEFORE tender
+work, per-tender checklist collection w/ request-email template +
+tracker-first tender details, completeness loop, `files__copy` pod storage,
+user-configurable N-day bid-payment window; drill conv 221) → **v9-BAD/
+v10** L1-by-email removed (Oct-25; the generator INSERTed `lit(v8)` —
+unedited text — while asserts checked the edited v9: row 133 shipped
+v8-identical instructions, caught by the `no_jobe=f` post-check, re-applied
+clean as v10 row 135; drill conv 222) → **v11** org-papers rule (Oct-26) →
+**v12-FLAWED/v13** folder corrected to `pod/org-docs/` (Oct-26; v12's
+substring anchors made `str.replace` INSERT the new text BESIDE the old —
+live instructions briefly carried both names ×3; v13 deleted the
+duplicated blocks via live-text-anchored verbatim deletions). Live active
+version when this entry was written: **v13, row 143, 11 actions, glm-5**;
+`scout_v13_snapshot.json` is the pre-v14 snapshot.
+
+**THE MEMORY-TOOLS P1 (v6 + ireps-scout, Oct-17) — corrects the Oct-12
+entry below.** The Oct-12 entry claimed "agent_memory retrieve/
+record_entries is ambient — the ledger needs no action rows". FALSE on this
+fork: ambient tools assemble from `ALWAYS_PREFETCHED_MCP_SERVERS`
+(front/lib/api/assistant/jit_actions.ts), which does NOT include
+agent_memory — the tools never attached, and every "recorded to memory"
+across doc-collector v1-v5 AND ireps-scout v5/v6 was **narration only**
+(the `agent_memories` table held 0 rows workspace-wide). Fix:
+EXPLICIT action rows on the agent_memory global view (id 8,
+`ims_oDldr7x6UM`) — the same mechanism gmail/sheets actions use, no deploy
+needed (make_v6.py + add_scout_memory.py). Anything on this fork that
+needs agent memory must carry explicit action rows.
+
+**comparative-analyst** (stage 4): v1 created Oct-17 (create_analyst.py —
+5 web_session actions view 134 + 7 google_sheets actions on the global
+sheets view; tender comparative + award tracking) → v2 Oct-20 (exact UVM
+vendor-directory URL, two-phase order — UVM first after a confirmed
+comparative, PO search only after award; form-data sourced from documents
+first, ask user for gaps) → **v3 Oct-25** (APPEND SEMANTICS verbatim in the
+DATABASE paragraph: ONE spreadsheet forever, new comparatives `append_data`
+rows, re-analysed tenders `update_cells` in place, never duplicate
+`(tender_no, vendor)`; plus the L1-source note — prices come from
+comparative statements, never email). IREPS login (Oct-20): read-only
+session probes only (pre_login_check.py, probe_login_status.py) ahead of
+the analyst's web_session legs — no relay changes.
+
+**Sheets activation (Oct-17, enable_sheets.py)**: google_sheets internal
+server staged in workspace 1 — 2 mcp_server_views (system vault 1 + global
+vault 2, oAuthUseCase=platform_actions, scope string from metadata; sId
+`ims_ARsg16H979` repo-computed via internalMCPServerNameToSId). Operator
+steps flagged at the time: the workspace CONNECTION (UI consent) + the
+Sheets API enable on GCP project 1008992785046. The write-path blocker
+(root cause) was fixed in code Oct-22 (entry below) — the remaining owes
+are the front-api/front-workers DEPLOY and the operator re-connect.
+
+**Model allocation (Oct-26, swap_models.py)**: ireps-scout v8,
+tender-ingest v3, IREPS_Tender_Tracker v7, Ops-Copilot v3 →
+**bedrock/glm-4-7-flash**; daily-standup v4 → **bedrock/nova-lite**; the
+heavy four (doc-collector, comparative-analyst, bid-desk, pricing-analyst)
+stay **glm-5**. The dry-run provider guard earned its keep twice:
+IREPS_Tender_Tracker was on `deepseek` (servable, but the DSML tool-call
+leak fix is undeployed — wrong choice for a tool-using agent), and
+Ops-Copilot was on `mistral` with no staged key — **silently dead**, the
+October schedule-generation-outage class; the swap resurrects it. NOT
+behaviorally drilled (post-checks only); rollback = re-activate the prior
+version row.
+
+**Storage contract (v13, S3-verified via `probe_storage.py` from the host
+with the deploy role — pod files are plain objects, no bastion needed)**:
+org papers → `pod/org-docs/` (MOA/COI/AOA PDFs, 72KB–1.1MB, real), tender
+docs → `pod/tender-docs/<tender-no>/`, trackers at pod root
+(`doc-compliance.csv`, `emd-tracker.csv`, `tenders-tracker.csv`);
+`l1-prices.csv` is dead data (L1 flow removed) — delete via a pod chat.
+The ONE price source of truth is the analyst's sheet (not yet created —
+deploy + re-connect owed).
+
+**v14 APPLIED same day (row 144 active, drilled msg 320, trigger restored
+disabled — change report committed on this PR):** fit REDEFINED — no longer
+org papers; TWO EMAIL CONFIRMATIONS from internal teams gate collection:
+technical ("supply route, product quantity and other technical aspects…
+fine, no issue") and commercial ("the organisation has sufficient funds to
+bid"), each its own request-email thread, FIT ledger lines, reply-matched
+CONFIRMED/DECLINED (declined = loud relay), verdict `"TENDER X FIT: YES
+(tech CONFIRMED <d>, comm CONFIRMED <d>)"` gates Phase 1. The org trio
+(MOA/COI/AOA) moved INTO the per-tender collection checklist (prepended to
+the uploaded items); their storage home stays `pod/org-docs/` (JOB B
+exception — the only place the storage rule now lives, hence v14's
+post-check incident: the ok-line still expected `orgdocs==3` while the
+replaced JOB D legitimately carried two of the three references — lesson:
+REGENERATE post-check constants per design change, never carry them
+forward).
+
+**The four change reports** (committed on PR #331, branch
+`ws-4/tender-agents-docs`) are the detailed record for v8+ (each with
+drill evidence, post-checks verbatim, and honest not-run lists); v2-v7
+live in this entry only. Commit discipline gotcha: the session's original
+commit (`21f13c36`, AGENTS.md CI-entry + the 4 reports) was made on
+`ws-4/selfhosted-ci` and RESET AWAY; the PR branch was then cut fresh from
+main with only the reports — the AGENTS.md half nearly shipped empty. When
+a session spans branches, check `git status` + `git branch` before the
+closing commit, and never trust the header template's branch field over
+the live reflog.
+
+**Generator gotchas (the recurring classes, now three strikes each):**
+asserts prove the edit was COMPUTED, post-checks prove it LANDED — both
+are necessary (`lit(v8)` bug); heredoc-generator `rep()` helpers must
+ASSIGN, not return (the v11 stale-guard class, 3rd occurrence — re-read
+generated files after generation); anchors come from live SQL text, never
+memory (the v7 limits anchor had no leading "- "); substring `replace`
+inserts BESIDE old text when anchors aren't unique (v12) — dump the live
+region and anchor verbatim; count-checks derive `len(marker)` (12 for
+`pod/org-docs`), never type the divisor.
 ## CI ON THE SELF-HOSTED WSL2 RUNNER — 84% of Actions billing to $0; OIDC unavailability live-proven (build-aws stays hosted); PRs #328 + #332 merged era (added 2026-10-25..27)
 
 **The ask**: "reduce CI checks cost to 0" by building locally. **The
@@ -1398,6 +1514,42 @@ deleted (delete via UI if unwanted). To re-enable: flip the row back to
 'enabled' + re-create the schedule (arm_schedule.py arm — the exact action
 shape that works is recorded there), or toggle the trigger in the builder UI
 and let the app reconcile.
+
+**ANALYST v4 — PHASE-4 RECONFIRMATION + WORDING ALIGNMENT (2026-10-26,
+final)**: the operator re-stated phase 4 (login → vndrDirectoryAnon.do form
+fill from tender details → store to sheet → PO form later) and asked for a
+diff. VERDICT: no material difference — the encoded flow matches (UVM exact
+URL incl. the Oct-19 params; UVM first; PO after award per the Oct-19
+instruction; sheet append semantics). Alignment applied as v4 (row 1441):
+the FORM-DATA RULE in JOB B and JOB C now names the tender-details sources
+explicitly — the confirmed comparative, pod/tenders-tracker.csv (files__cat),
+and the NIT emails — "our data first, ask the user only for what none of it
+carries". OPERATIONAL REALITIES: the UVM page sits behind IREPS's mobile+OTP
+gate and guest sessions are SHORT — the login must happen in the same
+sitting as the UVM visit; the sheet write is pending the operator's one
+chat test ("Set up the team database"). THE APPLY SAGA (three failed
+ECS-swap attempts, partial states, all recovered same-session; final
+STATE_OK 12 actions / 7 sheets on view 349 / tracker rule present): null
+timestamp → "'null'"; requestedSpaceIds [20] → JSON literal instead of a
+postgres array; and node-pg returns BIGINT IDS AS STRINGS → the id counter
+STRING-CONCATENATED into bigint overflow after 9 rows. LESSON: raw-row
+copies via node-pg need a typed encoder (null/bool/number/array/jsonb) +
+Number() on every pg bigint; partial-apply recovery must be idempotent
+(0-active → base on max-version archived row; partial actions →
+delete+re-copy). ECS route remains the proven DB path while bastion
+tunnels are down.
+
+**SHEETS WRITE LIVE — OPERATOR TEST PASSED (2026-10-26, closing)**: the
+operator ran the chat test ("Set up the team database" to
+@comparative-analyst) and got a SPREADSHEET URL back — the full chain is
+verified end-to-end (scope fix deployed → reconnected token with write
+scope → views platform_actions → 7 rebuilt sheet actions → append-forever
+database created). EVERY component of all four tender-workflow phases is
+now live: scout (find), doc-collector v14 (fit confirmations → checklist
+collection incl. org trio → pod storage → EMD → bid payment), analyst v4
+(comparative → UVM → sheet; PO after award). Remaining optional: sweep
+re-arm, one prod image roll (DSML fix rides ECR latest), first real tender
+run.
 
 **Operator follow-ups (optional)**: test once in chat ("ask ravi@x for the GST
 certificate") — the ledger seeds from the first real request; sweeps
