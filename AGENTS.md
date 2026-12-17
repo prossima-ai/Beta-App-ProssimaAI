@@ -2,6 +2,82 @@
 
 # Work history
 
+## COST-400 PHASE 3a — next cost round started from the user's "$531/month, get under $400" ask: measured run-rate re-baselined, connectors-workers CPU halved (512→256) + qdrant t4g.medium→t4g.small APPLIED LIVE + verified (task-def :14, in-place instance modify, probe 200/200), qdrant AMI PINNED killing the standing replace-noise; tika cut VETOED by evidence; 0 alarms throughout (branch ws-4/cost-400-phase3-rightsize, added 2026-12-17)
+
+**The re-measurement (reusable, updated numbers)**: user's $531/mo = the CURRENT
+daily burn ($17.7/day) — NOT the 30d-window rate ($1,008 annualized: early Dec
+still carried the pre-cost-400 shapes). Credits STILL cover 100% (Dec: $420
+usage vs $420 credit; ~$3.3k absorbed since Oct) — the $531 is gross burn, cash
+outlay $0; no savings-plan commitment while credits flow. Composition at
+$17.7/day: Fargate 12×1 tasks $191 (11 x86 + temporal ARM64), OpenSearch $43
+(t3.small, holds 1.85 MB, t3.micro DOES NOT EXIST for OpenSearch 2.x — enum-
+verified — so the domain is at its floor until core's ElasticsearchSearchStore
+is replaced with a Postgres store), ALB+NLB $36 (both load-bearing; ALB 3 AZs
+because Fargate tasks land in 3 AZs — AZ-trimming makes dead targets), qdrant
+t4g.medium+58GB $35, RDS db.t4g.small $36 (hosts app + temporal main +
+temporal visibility since the Dec-14 consolidation), EIPs×7+NAT+redis-micro+misc
+~$90, member account po-management side project ~$50 (OPERATOR's own — untouched
+without their word; their DB can't just STOP — RDS auto-restarts stopped
+instances after 7 days; pause = final snapshot then delete).
+
+**What landed (the latency-safe package, operator-approved after the "explain
+packages" round)**: (1) **connectors-workers cpu 512→256** (task-def :13→:14,
+plain targeted plan+apply) — 14d daily CPU max steady 15-17% of 0.5 vCPU, the
+single 100% burst day was the temporal-DB migration itself; memory STAYS 2 GB
+(0.99 GB measured peak; 1 GB sits at peak). (2) **qdrant t4g.small** (tfvars +
+var description; in-place stop/modify/start, 39s): instance ok/ok, same pinned
+IP 10.42.32.100, 50GB data volume re-attached, functional probe via a one-off
+Fargate curl task → `COLLECTIONS: 200` (the int8-quantized embedding collection
+intact) + `HEALTHZ: 200`. (3) **qdrant AMI PINNED literal** (was a live SSM
+lookup = every plan wanted to REPLACE the instance whenever AL2023 shipped —
+the standing "qdrant plan noise" and a data-volume hazard for targeted
+applies); the concurrent session's same-day out-of-band rebuild (new instance
+id, 08:48Z) had already consumed the drift, so the pinned plan came out
+`update in-place, 0 destroy` — the state-vs-live check that MUST precede any
+qdrant targeted apply. **VETOED by evidence: tika cpu cut** — 14d shows FOUR
+CONSECUTIVE 100%-CPU burst days (Dec 4-7) + Dec 16 = real parse work, not boot
+noise; halving doubles burst durations against caller timeouts (the prior
+session's "7.3% of 1 vCPU peak" was a Nov-window number). Deliberately NOT
+touched (operator latency bar): front-workers spot, litellm cpu, RDS micro,
+front-api sizes.
+
+**The verification harness that worked (qdrant probing from a laptop)**: SSM
+send-command is BROKEN on this awscli build (exit 255 "badly formed help
+string" with both --instance-ids and --targets forms — no fix found; botocore
+absent from system python) → probe = throwaway Fargate task. Lessons: (a) use
+an image the task's execution role can pull — execution-role ECR pulls are
+PER-REPO (litellm image from the connectors role = CannotPullContainerError
+403); the connectors image works and is node — HTTPS without curl via
+`https.request`; (b) NEVER bake the api key into the registered def — key
+rides run-task containerOverrides environment (def stays secret-free), all
+probe revisions deregistered after; (c) print FULL task ARNs — I truncated one
+with [-20:] and described a phantom task for 20 minutes; (d) this awscli's
+`--query` projections silently return None/empty on shapes that look right
+(third hit this session — dump plain JSON when a projection comes back empty).
+
+**Arithmetic for the remaining gap (for phase 3b/3c)**: done −$23 (7.7
+connectors-workers + 15.3 qdrant) → ~$508. Next levers, latency-safe: ARM64
+migration of the 11 x86 tasks (−$35; temporal already runs ARM64 = the
+in-fleet pattern; needs multi-arch build-aws so x86 task defs keep working
+until each flip), Fargate Spot on connectors-workers/tika/viz/web-session
+(−$19; NOT front-workers — interactive agent replies), tika cpu (re-gate on
+hourly burst analysis), member project (operator's call). Under-$400 without
+platform risk needs the member-project decision; with it: ~$454 → then
+ARM+spot → ~$400. Phase-4 code levers if they want ~$330: core
+ElasticsearchSearchStore → Postgres (−$43, kills the empty $43 domain), then
+scale-to-zero tika/viz/web-session (−$20).
+
+**Gotchas (new)**: task-def SIZE-ONLY changes still need the SERVICE targeted
+in the plan (`-target=aws_ecs_service.X` pulls its task def in) — targeting
+the task def alone registers the new revision but the service stays on the
+old one (silent no-op). ECS "CPUUtilization" daily-MAX conflates deploys and
+work bursts — check the DAILY SERIES before halving, not the window max.
+`datetime.utcfromtimestamp` deprecation noise in python 3.14 — use
+`datetime.fromtimestamp(ts, datetime.UTC)`. The Dec-13 connectors-workers
+error flood (githubProcessIndexFileActivity "attempted more than 25 times",
+attempt 85639) is a PRE-EXISTING poisoned GitHub-connector retry loop,
+unrelated to cost work — worth its own ticket.
+
 ## DATADOG REMOVED COMPLETELY — epic #386 executed end-to-end across 5 legs (4 PRs merged 2026-12-15/16 + the code, infra, DB legs applied LIVE before their PRs); platform now runs plain awslogs + CloudWatch alarms with zero Datadog wiring; operator closure checklist at infra/aws/DATADOG_REMOVAL_CLOSEOUT.md; SPA tarball owed (added 2026-12-16)
 
 **The user's ask**: "Firstly remove data dog completely-- its not used by
