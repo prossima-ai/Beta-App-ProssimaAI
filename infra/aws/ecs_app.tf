@@ -1615,6 +1615,12 @@ resource "aws_ecs_service" "connectors_workers" {
     base              = 0
   }
 
+  # The provider refuses a capacity_provider_strategy update without this
+  # (plan error, live 2026-12-17): ECS must deploy a fresh task to pick up
+  # the new placement. No-op applies never touch the service, so this does
+  # not cause churn outside real changes.
+  force_new_deployment = true
+
   network_configuration {
     subnets          = aws_subnet.private[*].id
     security_groups  = [aws_security_group.d2_app_task.id]
@@ -1715,6 +1721,12 @@ resource "aws_ecs_service" "tika" {
     weight            = 1
     base              = 0
   }
+
+  # The provider refuses a capacity_provider_strategy update without this
+  # (plan error, live 2026-12-17): ECS must deploy a fresh task to pick up
+  # the new placement. No-op applies never touch the service, so this does
+  # not cause churn outside real changes.
+  force_new_deployment = true
 
   network_configuration {
     subnets          = aws_subnet.private[*].id
@@ -1930,6 +1942,12 @@ resource "aws_ecs_service" "web_session" {
     weight            = 1
     base              = 0
   }
+
+  # The provider refuses a capacity_provider_strategy update without this
+  # (plan error, live 2026-12-17): ECS must deploy a fresh task to pick up
+  # the new placement. No-op applies never touch the service, so this does
+  # not cause churn outside real changes.
+  force_new_deployment = true
 
   network_configuration {
     subnets          = aws_subnet.private[*].id
