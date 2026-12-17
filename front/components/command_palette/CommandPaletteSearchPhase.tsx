@@ -175,13 +175,16 @@ export function CommandPaletteSearchPhase({
                 onMouseMove={() => onSelectedIndexChange(i)}
               >
                 <Avatar visual={agent.pictureUrl} size="xs" />
-                <div className="flex min-w-0 items-center gap-1.5">
+                <div className="flex min-w-0 flex-1 items-center gap-1.5">
                   <span className="shrink-0 font-medium">@{agent.name}</span>
                   <span className="shrink-0 text-muted-foreground">-</span>
                   <span className="min-w-0 truncate text-muted-foreground">
                     {agent.description}
                   </span>
                 </div>
+                <span className="ml-auto shrink-0 text-xs text-faint">
+                  Agent
+                </span>
               </ItemRow>
             ))}
             {hasMoreAgents && (
@@ -208,7 +211,7 @@ export function CommandPaletteSearchPhase({
                   onMouseMove={() => onSelectedIndexChange(globalIndex)}
                 >
                   <Icon visual={getSpaceIcon(pod)} size="xs" />
-                  <div className="flex min-w-0 items-center gap-1.5">
+                  <div className="flex min-w-0 flex-1 items-center gap-1.5">
                     <span className="shrink-0 font-medium">{pod.name}</span>
                     {pod.description && (
                       <>
@@ -221,6 +224,9 @@ export function CommandPaletteSearchPhase({
                       </>
                     )}
                   </div>
+                  <span className="ml-auto shrink-0 text-xs text-faint">
+                    Pod
+                  </span>
                 </ItemRow>
               );
             })}
@@ -249,13 +255,16 @@ export function CommandPaletteSearchPhase({
                   onMouseMove={() => onSelectedIndexChange(globalIndex)}
                 >
                   <SkillAvatar size="xs" />
-                  <div className="flex min-w-0 items-center gap-1.5">
+                  <div className="flex min-w-0 flex-1 items-center gap-1.5">
                     <span className="shrink-0 font-medium">{skill.name}</span>
                     <span className="shrink-0 text-muted-foreground">-</span>
                     <span className="min-w-0 truncate text-muted-foreground">
                       {skill.userFacingDescription}
                     </span>
                   </div>
+                  <span className="ml-auto shrink-0 text-xs text-faint">
+                    Skill
+                  </span>
                 </ItemRow>
               );
             })}

@@ -403,6 +403,25 @@ export function ManageSkillsPage() {
                 setSkillSearch(s);
               }}
             />
+            <Tabs value={activeTab} className="ml-2">
+              <TabsList>
+                {SKILL_MANAGER_TABS.map((tab) => (
+                  <TabsTrigger
+                    key={tab.id}
+                    value={tab.id}
+                    label={
+                      tab.id === "default" && hasSkillPublicationGovernance
+                        ? "Auto-discoverable"
+                        : tab.label
+                    }
+                    onClick={() => setSelectedTab(tab.id)}
+                    tooltip={tab.description}
+                    isCounter={tab.id !== "archived"}
+                    counterValue={`${skillsByTab[tab.id].length}`}
+                  />
+                ))}
+              </TabsList>
+            </Tabs>
             {isBatchEditionAvailable && !isBatchEditing && (
               <div className="ml-auto flex items-center gap-2">
                 <Button
@@ -423,25 +442,6 @@ export function ManageSkillsPage() {
             />
           )}
           <div className="flex flex-col gap-5">
-            <Tabs value={activeTab}>
-              <TabsList>
-                {SKILL_MANAGER_TABS.map((tab) => (
-                  <TabsTrigger
-                    key={tab.id}
-                    value={tab.id}
-                    label={
-                      tab.id === "default" && hasSkillPublicationGovernance
-                        ? "Auto-discoverable"
-                        : tab.label
-                    }
-                    onClick={() => setSelectedTab(tab.id)}
-                    tooltip={tab.description}
-                    isCounter={tab.id !== "archived"}
-                    counterValue={`${skillsByTab[tab.id].length}`}
-                  />
-                ))}
-              </TabsList>
-            </Tabs>
             {isLoading ? (
               <div className="mt-8 flex justify-center">
                 <Spinner size="lg" />

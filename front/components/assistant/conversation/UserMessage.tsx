@@ -386,8 +386,10 @@ export function UserMessage({
             messageType={isCurrentUser ? "me" : "user"}
             type="user"
             className={cn(
-              isCurrentUser ? "ml-auto" : undefined,
-              "relative max-w-conversation @xxxs-conversation:max-w-[95%] @xxs-conversation:max-w-[80%] @xs-conversation:max-w-[85%]"
+              isCurrentUser
+                ? "ml-auto rounded-[18px] rounded-br-[6px]"
+                : "rounded-[18px] rounded-bl-[6px]",
+              "relative max-w-conversation bg-highlight-50 px-[18px] py-3 @xxxs-conversation:max-w-[95%] @xxs-conversation:max-w-[80%] @xs-conversation:max-w-[85%]"
             )}
             ref={userMessageHoveredRef}
           >

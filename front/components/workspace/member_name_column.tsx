@@ -1,6 +1,5 @@
-import { ANONYMOUS_USER_IMAGE_URL } from "@app/types/user";
 import type { CellContext, ColumnDef } from "@tanstack/react-table";
-import { DataTable } from "@uday-tt/sparkle";
+import { Avatar, DataTable } from "@uday-tt/sparkle";
 
 // The minimal row shape the name column needs.
 interface MemberNameRow {
@@ -18,11 +17,17 @@ export function buildMemberNameColumn<TRow extends MemberNameRow>(): ColumnDef<
     header: "Name",
     enableSorting: true,
     accessorFn: (row) => row.name,
+    // Members without a photo get their initials on a coloured disc (the
+    // design's avatar), instead of the anonymous silhouette.
     cell: (info: CellContext<TRow, string>) => (
-      <DataTable.CellContent
-        avatarUrl={info.row.original.image ?? ANONYMOUS_USER_IMAGE_URL}
-        roundedAvatar
-      >
+      <DataTable.CellContent>
+        <Avatar
+          visual={info.row.original.image ?? undefined}
+          name={info.row.original.name}
+          size="xs"
+          isRounded
+          className="mr-2"
+        />
         <div>
           <div>{info.row.original.name}</div>
           {info.row.original.email &&

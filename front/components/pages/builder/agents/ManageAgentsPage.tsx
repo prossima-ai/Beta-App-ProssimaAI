@@ -318,6 +318,28 @@ export function ManageAgentsPage() {
                   }}
                 />
                 {!isBatchEdit && (
+                  <Tabs value={activeTab} className="ml-2">
+                    <TabsList>
+                      {AGENT_MANAGER_TABS.map((tab) => (
+                        <TabsTrigger
+                          key={tab.id}
+                          value={tab.id}
+                          label={tab.label}
+                          onClick={() => {
+                            setSelectedTab(tab.id);
+                          }}
+                          tooltip={
+                            AGENT_MANAGER_TABS.find((t) => t.id === tab.id)
+                              ?.description
+                          }
+                          isCounter={tab.id !== "archived"}
+                          counterValue={`${agentsByTab[tab.id].length}`}
+                        />
+                      ))}
+                    </TabsList>
+                  </Tabs>
+                )}
+                {!isBatchEdit && (
                   <div className="ml-auto flex items-center gap-2">
                     {isAdmin(owner) && (
                       <Button
@@ -387,28 +409,7 @@ export function ManageAgentsPage() {
                     tags={uniqueTags}
                     mutateAgentConfigurations={mutateAgentConfigurations}
                   />
-                ) : (
-                  <Tabs value={activeTab}>
-                    <TabsList>
-                      {AGENT_MANAGER_TABS.map((tab) => (
-                        <TabsTrigger
-                          key={tab.id}
-                          value={tab.id}
-                          label={tab.label}
-                          onClick={() => {
-                            setSelectedTab(tab.id);
-                          }}
-                          tooltip={
-                            AGENT_MANAGER_TABS.find((t) => t.id === tab.id)
-                              ?.description
-                          }
-                          isCounter={tab.id !== "archived"}
-                          counterValue={`${agentsByTab[tab.id].length}`}
-                        />
-                      ))}
-                    </TabsList>
-                  </Tabs>
-                )}
+                ) : null}
                 {isAgentConfigurationsLoading ||
                 isArchivedAgentConfigurationsLoading ? (
                   <div className="mt-8 flex justify-center">

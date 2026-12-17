@@ -20,12 +20,16 @@ import {
   TabsList,
   TabsTrigger,
 } from "@uday-tt/sparkle";
+import { useState } from "react";
 import { useParams } from "react-router-dom";
 
 export const PodMainPage = () => {
   const { workspace } = useAuth();
   const { podId } = useParams<{ podId: string }>();
   const clientSideMCPServerIds = useClientSideMCPServerIds();
+  // Same ownership pattern as PodPage: the invite panel state lives at the
+  // page so any surface can open it.
+  const [isInvitePanelOpen, setIsInvitePanelOpen] = useState(false);
 
   const {
     spaceInfo: podInfo,
@@ -122,6 +126,8 @@ export const PodMainPage = () => {
               setPodUiPreferences={setPodUiPreferences}
               mutatePodInfo={mutatePodInfo}
               clientSideMCPServerIds={clientSideMCPServerIds}
+              isInvitePanelOpen={isInvitePanelOpen}
+              setIsInvitePanelOpen={setIsInvitePanelOpen}
             />
           </GenerationContextProvider>
         </BlockedActionsProvider>

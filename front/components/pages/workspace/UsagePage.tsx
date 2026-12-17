@@ -78,6 +78,7 @@ import { useUsageSettings } from "@app/lib/swr/usage_settings";
 import {
   useAwuUsageFromAnalytics,
   usePerSeatPricing,
+  useWorkspaceActiveUsersMetrics,
   useWorkspaceSeatAvailability,
 } from "@app/lib/swr/workspaces";
 import { CAP_ELIGIBLE_GROUP_KINDS } from "@app/types/groups";
@@ -110,13 +111,13 @@ import {
   DropdownMenuTrigger,
   Icon,
   Page,
-  PieChart01,
   SearchInput,
   Spinner,
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
+  Users01,
 } from "@uday-tt/sparkle";
 import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 
@@ -153,6 +154,51 @@ function memberFromUpgradeRequest(
 }
 
 const DEFAULT_PAGE_SIZE = 25;
+
+const ACTIVE_MEMBERS_WINDOW_DAYS = 30;
+
+/**
+ * Members active in the last 30 days, from the same active-users feed the
+ * Analytics page charts. The latest point carries the rolling monthly-actives
+ * count and the member total. Renders nothing until the feed answers, and
+ * nothing at all if it fails, so the credits card never sits beside an error.
+ */
+function ActiveMembersCard({ workspaceId }: { workspaceId: string }) {
+  const { activeUsersMetrics, isActiveUsersMetricsLoading } =
+    useWorkspaceActiveUsersMetrics({
+      workspaceId,
+      days: ACTIVE_MEMBERS_WINDOW_DAYS,
+    });
+
+  if (isActiveUsersMetricsLoading) {
+    return <div />;
+  }
+
+  const latest = activeUsersMetrics.at(-1);
+  if (!latest) {
+    return null;
+  }
+
+  return (
+    <div className="flex flex-col justify-between gap-2.5 rounded-2xl border border-border-dark bg-panel-background px-6 py-[22px]">
+      <div className="flex items-center gap-1.5 text-[13.5px] font-medium text-muted-foreground">
+        <Icon visual={Users01} size="sm" className="text-faint" />
+        Active members
+      </div>
+      <div className="flex items-baseline gap-1.5">
+        <span className="text-[28px] font-semibold leading-tight tracking-[-0.015em] tabular-nums text-foreground">
+          {latest.mau}
+        </span>
+        <span className="text-[13.5px] font-medium text-muted-foreground">
+          of {latest.memberCount}
+        </span>
+      </div>
+      <div className="text-[13px] text-muted-foreground">
+        in the last {ACTIVE_MEMBERS_WINDOW_DAYS} days
+      </div>
+    </div>
+  );
+}
 
 export function UsagePage() {
   const owner = useWorkspace();
@@ -986,7 +1032,6 @@ export function UsagePage() {
         <div className="flex items-start justify-between gap-4">
           <Page.Header
             title="Usage"
-            icon={PieChart01}
             description="Credits spent across the workspace this period."
           />
           {!isReadOnly && usageSettings.topUpEnabled && isWorkspaceAdmin && (
@@ -994,7 +1039,7 @@ export function UsagePage() {
               label="Top up"
               icon={ArrowUp}
               size="sm"
-              variant="outline"
+              variant="highlight"
               onClick={() => setShowBuyCreditDialog(true)}
             />
           )}
@@ -1013,75 +1058,101 @@ export function UsagePage() {
           />
         )}
 
-        {showPoolSection && (
-          <div className="flex flex-col gap-2.5 rounded-2xl border border-border-dark bg-panel-background px-6 py-[22px]">
-            <div className="text-[13.5px] font-medium text-muted-foreground">
-              Workspace credit pool
-            </div>
-
-            {isAwuPoolSummaryError && (
-              <ContentMessage
-                title="Failed to load Workspace Credits Pool"
-                icon={AlertCircle}
-                variant="warning"
-              >
-                An error occurred while loading your Workspace Credits Pool
-                data. Please refresh the page or contact support if the issue
-                persists.
-              </ContentMessage>
-            )}
-
-            {isAwuPoolSummaryLoading && (
-              <div className="flex justify-center py-8">
-                <Spinner />
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+          {showPoolSection && (
+            <div className="flex flex-col justify-between gap-2.5 rounded-2xl border border-border-dark bg-panel-background px-6 py-[22px]">
+              <div className="text-[13.5px] font-medium text-muted-foreground">
+                Workspace credits
               </div>
-            )}
 
-            {!isAwuPoolSummaryLoading && !isAwuPoolSummaryError && (
-              <>
-                <div className="flex items-baseline gap-1.5">
-                  <span className="text-[28px] font-semibold leading-tight tracking-[-0.015em] tabular-nums text-foreground">
-                    {formatCredits(totalConsumedCredits)}
-                  </span>
-                  <span className="text-[13.5px] font-medium text-muted-foreground">
-                    /{formatCredits(initialTotalCredits)}
-                  </span>
+              {isAwuPoolSummaryError && (
+                <ContentMessage
+                  title="Failed to load Workspace Credits Pool"
+                  icon={AlertCircle}
+                  variant="warning"
+                >
+                  An error occurred while loading your Workspace Credits Pool
+                  data. Please refresh the page or contact support if the issue
+                  persists.
+                </ContentMessage>
+              )}
+
+              {isAwuPoolSummaryLoading && (
+                <div className="flex justify-center py-8">
+                  <Spinner />
                 </div>
-                {hasPool && (
-                  <div className="my-1 h-2 w-full overflow-hidden rounded-full bg-muted-background">
-                    <div
-                      className="h-full rounded-full bg-highlight transition-all"
-                      style={{
-                        width: `${Math.min(100, initialTotalCredits > 0 ? (totalConsumedCredits / initialTotalCredits) * 100 : 0)}%`,
-                      }}
-                    />
-                  </div>
-                )}
-                <div className="flex items-center gap-2">
-                  {isReadOnly ? (
-                    <span className="text-[13.5px] text-muted-foreground">
-                      {formatCredits(periodSpendCredits)} credits spent this
-                      period
+              )}
+
+              {!isAwuPoolSummaryLoading && !isAwuPoolSummaryError && (
+                <>
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-[28px] font-semibold leading-tight tracking-[-0.015em] tabular-nums text-foreground">
+                      {formatCredits(totalConsumedCredits)}
                     </span>
-                  ) : (
-                    <>
-                      {overageCredits !== null && overageCredits > 0 && (
-                        <span className="text-[13.5px] text-muted-foreground">
-                          {formatCredits(overageCredits)} overage credits
-                        </span>
-                      )}
-                      {isEnterprise && (
-                        <span className="text-[13.5px] text-muted-foreground">
-                          Contact your Uday sales representative to buy credits
-                        </span>
-                      )}
-                    </>
+                    <span className="text-[13.5px] font-medium text-muted-foreground">
+                      of {formatCredits(initialTotalCredits)} credits
+                    </span>
+                  </div>
+                  {hasPool && (
+                    <div className="my-0.5 h-2 w-full overflow-hidden rounded-full bg-muted-background">
+                      <div
+                        className="h-full rounded-full bg-highlight transition-all"
+                        style={{
+                          width: `${Math.min(100, initialTotalCredits > 0 ? (totalConsumedCredits / initialTotalCredits) * 100 : 0)}%`,
+                        }}
+                      />
+                    </div>
                   )}
-                </div>
-              </>
-            )}
-          </div>
-        )}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    {isReadOnly ? (
+                      <span className="text-[13px] text-muted-foreground">
+                        {formatCredits(periodSpendCredits)} credits spent this
+                        period
+                      </span>
+                    ) : (
+                      <>
+                        {hasPool && (
+                          <span className="text-[13px] text-muted-foreground">
+                            {Math.round(
+                              initialTotalCredits > 0
+                                ? (totalConsumedCredits / initialTotalCredits) *
+                                    100
+                                : 0
+                            )}
+                            % used
+                          </span>
+                        )}
+                        {overageCredits !== null && overageCredits > 0 && (
+                          <span className="text-[13px] text-muted-foreground">
+                            {formatCredits(overageCredits)} overage credits
+                          </span>
+                        )}
+                        {isEnterprise && (
+                          <span className="text-[13px] text-muted-foreground">
+                            Contact your Uday sales representative to buy
+                            credits
+                          </span>
+                        )}
+                      </>
+                    )}
+                    {!isReadOnly && hasPool && creditsResetAt && (
+                      <span className="text-[13px] text-muted-foreground">
+                        Limits reset on{" "}
+                        {new Date(creditsResetAt).toLocaleDateString("en-US", {
+                          month: "short",
+                          day: "numeric",
+                          timeZone: "UTC",
+                        })}
+                      </span>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          <ActiveMembersCard workspaceId={owner.sId} />
+        </div>
 
         <Tabs defaultValue="members">
           <TabsList className="mb-4">

@@ -9,12 +9,15 @@ import {
 } from "@app/components/members/Roles";
 import type { SearchMembersAdminResponseBody } from "@app/lib/api/workspace";
 import { useFeatureFlags } from "@app/lib/auth/AuthContext";
+import { timeAgoFrom } from "@app/lib/utils";
 import assert from "@app/lib/utils/assert";
 import type { MembershipOriginType } from "@app/types/memberships";
 import type { RoleType, UserType } from "@app/types/user";
 import type { CellContext, PaginationState } from "@tanstack/react-table";
 import {
+  Avatar,
   Chip,
+  cn,
   DataTable,
   IconButton,
   LoadingBlock,
@@ -34,6 +37,9 @@ type RowData = {
   status: "Active" | "Unregistered";
   groups: string[];
   isCurrentUser: boolean;
+  // Epoch ms of the member's last login. `null` when the member never signed
+  // in; `undefined` when the row is a light user that carries no login info.
+  lastLoginAt: number | null | undefined;
   onClick: () => void;
   onRemoveMemberClick?: () => void;
   origin?: MembershipOriginType;
@@ -41,7 +47,14 @@ type RowData = {
 
 type Info = CellContext<RowData, string>;
 
-function RoleCell({ role }: { role: RoleType }) {
+/**
+ * `columns` is the long-standing layout (name with avatar, email in its own
+ * column). `stacked` is the People page layout from the approved design: email
+ * under the name, a quiet role chip and the last-login column.
+ */
+export type MembersListLayout = "columns" | "stacked";
+
+function RoleCell({ role, stacked }: { role: RoleType; stacked: boolean }) {
   const { hasFeature } = useFeatureFlags();
   // `builder` is deprecated under admin governance: display it as a regular
   // member.
@@ -49,6 +62,24 @@ function RoleCell({ role }: { role: RoleType }) {
     role,
     hasFeature("admin_governance")
   );
+
+  if (stacked) {
+    // Admins get the accent tint; every other role reads as a neutral tag.
+    return (
+      <DataTable.CellContent>
+        <span
+          className={cn(
+            "inline-flex h-[22px] items-center whitespace-nowrap rounded-md px-2 text-xs font-medium",
+            displayedRole === "admin"
+              ? "bg-highlight-50 text-highlight"
+              : "border border-border bg-muted-background text-muted-foreground"
+          )}
+        >
+          {capitalize(displayRole(displayedRole))}
+        </span>
+      </DataTable.CellContent>
+    );
+  }
 
   return (
     <DataTable.CellContent>
@@ -60,6 +91,20 @@ function RoleCell({ role }: { role: RoleType }) {
             : undefined
         }
       />
+    </DataTable.CellContent>
+  );
+}
+
+// "Last login" rather than the design's "Last active": the value is the
+// member's most recent sign-in, which is the only signal the page has.
+function LastLoginCell({ lastLoginAt }: { lastLoginAt: number | null }) {
+  return (
+    <DataTable.CellContent>
+      <span className="text-[13px] text-muted-foreground">
+        {lastLoginAt === null
+          ? "Never"
+          : `${timeAgoFrom(lastLoginAt, { useLongFormat: true })} ago`}
+      </span>
     </DataTable.CellContent>
   );
 }
@@ -86,6 +131,7 @@ function getTableRows({
       status: fullUser && user.lastLoginAt === null ? "Unregistered" : "Active",
       groups: user.workspace.groups ?? [],
       isCurrentUser: user.sId === currentUserId,
+      lastLoginAt: fullUser ? user.lastLoginAt : undefined,
       onClick: () => onClick(user),
       onRemoveMemberClick: () => onRemoveMemberClick?.(user),
       origin: fullUser ? user.origin : undefined,
@@ -102,18 +148,46 @@ type MembersData = {
     | (() => void);
 };
 
-const memberColumns = [
+const getMemberColumns = (layout: MembersListLayout) => [
   {
     id: "name" as const,
     header: "Name",
-    cell: (info: Info) => (
-      <DataTable.CellContent avatarUrl={info.row.original.icon} roundedAvatar>
-        {info.row.original.name}
-        {info.row.original.isCurrentUser && (
-          <span className="ml-3 text-muted-foreground">(you)</span>
-        )}
-      </DataTable.CellContent>
-    ),
+    cell: (info: Info) =>
+      layout === "stacked" ? (
+        <DataTable.CellContent>
+          <div className="flex min-w-0 items-center gap-3">
+            <Avatar
+              visual={info.row.original.icon}
+              name={info.row.original.name}
+              size="xs"
+              isRounded
+              className="h-8 w-8"
+            />
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 text-sm font-semibold leading-[1.3] text-foreground">
+                <span className="truncate">{info.row.original.name}</span>
+                {info.row.original.isCurrentUser && (
+                  <span className="text-xs font-normal text-muted-foreground">
+                    (you)
+                  </span>
+                )}
+              </div>
+              {info.row.original.email && (
+                <div className="truncate text-[12.5px] text-muted-foreground">
+                  {info.row.original.email}
+                </div>
+              )}
+            </div>
+          </div>
+        </DataTable.CellContent>
+      ) : (
+        <DataTable.CellContent avatarUrl={info.row.original.icon} roundedAvatar>
+          {info.row.original.name}
+          {info.row.original.isCurrentUser && (
+            <span className="ml-3 text-muted-foreground">(you)</span>
+          )}
+        </DataTable.CellContent>
+      ),
     enableSorting: false,
   },
   {
@@ -128,9 +202,25 @@ const memberColumns = [
     id: "role" as const,
     header: "Role",
     accessorFn: (row: RowData) => row.role,
-    cell: (info: Info) => <RoleCell role={info.row.original.role} />,
+    cell: (info: Info) => (
+      <RoleCell role={info.row.original.role} stacked={layout === "stacked"} />
+    ),
     meta: {
-      className: "w-32",
+      className: layout === "stacked" ? "w-40" : "w-32",
+    },
+  },
+  {
+    id: "lastLogin" as const,
+    header: "Last login",
+    accessorFn: (row: RowData) => row.lastLoginAt ?? null,
+    cell: (info: Info) =>
+      info.row.original.lastLoginAt === undefined ? (
+        <DataTable.CellContent />
+      ) : (
+        <LastLoginCell lastLoginAt={info.row.original.lastLoginAt} />
+      ),
+    meta: {
+      className: "w-44",
     },
   },
   {
@@ -183,9 +273,18 @@ interface MembersListProps {
   membersData: MembersData;
   onRowClick: (user: SearchMemberWithWorkspaceType) => void;
   onRemoveMemberClick?: (user: SearchMemberWithWorkspaceType) => void;
-  showColumns: ("name" | "email" | "role" | "remove" | "status" | "groups")[];
+  showColumns: (
+    | "name"
+    | "email"
+    | "role"
+    | "remove"
+    | "status"
+    | "groups"
+    | "lastLogin"
+  )[];
   pagination?: PaginationState;
   setPagination?: (pagination: PaginationState) => void;
+  layout?: MembersListLayout;
 }
 
 export function MembersList({
@@ -196,6 +295,7 @@ export function MembersList({
   showColumns,
   pagination,
   setPagination,
+  layout = "columns",
 }: MembersListProps) {
   assert(
     !showColumns.includes("remove") || onRemoveMemberClick,
@@ -204,7 +304,10 @@ export function MembersList({
 
   const { members, totalMembersCount, isLoading } = membersData;
 
-  const columns = memberColumns.filter((c) => showColumns.includes(c.id));
+  const columns = useMemo(
+    () => getMemberColumns(layout).filter((c) => showColumns.includes(c.id)),
+    [layout, showColumns]
+  );
 
   const rows = useMemo(() => {
     const filteredMembers = members.filter((m) => m.workspace.role !== "none");

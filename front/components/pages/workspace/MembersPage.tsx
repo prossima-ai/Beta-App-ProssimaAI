@@ -7,11 +7,13 @@ import {
   useWorkspace,
 } from "@app/lib/auth/AuthContext";
 import { isSCIMEnabled } from "@app/lib/plans/scim";
+import { useGroups } from "@app/lib/swr/groups";
 import {
   usePerSeatPricing,
   useWorkspaceSeatAvailability,
   useWorkspaceVerifiedDomains,
 } from "@app/lib/swr/workspaces";
+import { MANAGEABLE_GROUP_KINDS } from "@app/types/groups";
 import {
   Page,
   Spinner,
@@ -19,8 +21,8 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
-  Users01,
 } from "@uday-tt/sparkle";
+import { useCallback, useState } from "react";
 
 export function MembersPage() {
   const { featureFlags, hasFeature } = useFeatureFlags();
@@ -32,6 +34,16 @@ export function MembersPage() {
 
   const { tab } = useQueryParams(["tab"]);
   const activeTab = tab.value === "groups" ? "groups" : "members";
+
+  const [membersTotal, setMembersTotal] = useState(0);
+  // Same request the Groups tab issues (same cache key); only its length is
+  // used here, to label the tab.
+  const { groups } = useGroups({
+    owner,
+    kinds: MANAGEABLE_GROUP_KINDS,
+    disabled: !isAdminGovernanceEnabled,
+  });
+  const handleMembersTotalChange = useCallback(setMembersTotal, []);
 
   const { verifiedDomains, isVerifiedDomainsLoading } =
     useWorkspaceVerifiedDomains({ workspaceId: owner.sId });
@@ -69,6 +81,7 @@ export function MembersPage() {
       subscription={subscription}
       perSeatPricing={perSeatPricing}
       hasAvailableSeats={hasAvailableSeats}
+      onMembersTotalChange={handleMembersTotalChange}
     />
   );
 
@@ -77,7 +90,6 @@ export function MembersPage() {
       <div className="flex flex-col gap-6">
         <Page.Header
           title="People"
-          icon={Users01}
           description="Manage team members and their roles."
         />
         {isAdminGovernanceEnabled ? (
@@ -86,8 +98,18 @@ export function MembersPage() {
             onValueChange={(value) => tab.setParam(value)}
           >
             <TabsList className="mb-6">
-              <TabsTrigger value="members" label="Members" />
-              <TabsTrigger value="groups" label="Groups" />
+              <TabsTrigger
+                value="members"
+                label="Members"
+                isCounter
+                counterValue={String(membersTotal)}
+              />
+              <TabsTrigger
+                value="groups"
+                label="Groups"
+                isCounter
+                counterValue={String(groups.length)}
+              />
             </TabsList>
             <TabsContent value="members" className="flex flex-col gap-4">
               {membersContent}
@@ -99,6 +121,10 @@ export function MembersPage() {
         ) : (
           membersContent
         )}
+        <p className="text-xs text-muted-foreground">
+          Admins manage people, billing and settings. Builders create agents;
+          members use them.
+        </p>
       </div>
     </div>
   );

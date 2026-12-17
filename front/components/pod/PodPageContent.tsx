@@ -35,6 +35,10 @@ interface PodPageContentProps {
   setPodUiPreferences: (value: PodUiScopedPreferences) => void;
   mutatePodInfo: () => Promise<unknown>;
   clientSideMCPServerIds?: string[];
+  // The invite panel is owned by PodPage so the header Invite button and the
+  // settings tab share the same panel.
+  isInvitePanelOpen: boolean;
+  setIsInvitePanelOpen: (isOpen: boolean) => void;
 }
 
 export function PodPageContent({
@@ -44,6 +48,8 @@ export function PodPageContent({
   setPodUiPreferences,
   mutatePodInfo,
   clientSideMCPServerIds,
+  isInvitePanelOpen,
+  setIsInvitePanelOpen,
 }: PodPageContentProps) {
   const owner = useWorkspace();
   const { user } = useAuth();
@@ -76,7 +82,6 @@ export function PodPageContent({
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [_planLimitReached, setPlanLimitReached] = useState(false);
-  const [isInvitePanelOpen, setIsInvitePanelOpen] = useState(false);
 
   const handleConversationFilterChange = (
     filter: PodConversationListFilter

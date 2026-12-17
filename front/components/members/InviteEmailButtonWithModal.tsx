@@ -366,7 +366,7 @@ export function InviteEmailButtonWithModal({
         <Button
           icon={Plus}
           label="Invite members"
-          variant="primary"
+          variant="highlight"
           onClick={onInviteClick}
           disabled={disabled}
         />

@@ -13,17 +13,16 @@ import type { AgentsUsageType } from "@app/types/data_source";
 import { removeNulls } from "@app/types/shared/utils/general";
 import type { SpaceType } from "@app/types/space";
 import type { WorkspaceType } from "@app/types/user";
-import type { CellContext } from "@tanstack/react-table";
 import {
   Button,
   CloudArrowLeftRight,
   cn,
-  DataTable,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
   Globe01,
+  Icon,
   Plus,
   Settings01,
   Spinner,
@@ -40,42 +39,6 @@ type RowData = {
   usage: AgentsUsageType;
   count: number;
   onClick?: () => void;
-};
-
-type Info = CellContext<RowData, unknown>;
-
-const getTableColumns = (onAgentClick: (agentId: string) => void) => {
-  return [
-    {
-      header: "Name",
-      accessorKey: "name",
-      cell: (info: Info) => (
-        <DataTable.CellContent
-          icon={info.row.original.icon}
-          description={`(${info.row.original.count})`}
-        >
-          <span className="text-[15px] font-semibold text-foreground">
-            {info.row.original.name}
-          </span>
-        </DataTable.CellContent>
-      ),
-    },
-    {
-      header: "Used by",
-      accessorFn: (row: RowData) => row.usage.count,
-      meta: {
-        className: "w-24",
-      },
-      cell: (info: Info) => (
-        <DataTable.CellContent>
-          <UsedByButton
-            usage={info.row.original.usage}
-            onItemClick={onAgentClick}
-          />
-        </DataTable.CellContent>
-      ),
-    },
-  ];
 };
 
 type SpaceCategoriesListProps = {
@@ -220,14 +183,42 @@ export const SpaceCategoriesList = ({
       )}
       {!isEmpty && portalToHeader(actionButtons)}
       {rows.length > 0 && (
-        <DataTable
-          data={rows}
-          columns={getTableColumns(setAssistantId)}
-          className="pb-4"
-          columnsBreakpoints={{
-            usage: "md",
-          }}
-        />
+        <div className="grid grid-cols-1 gap-5 pb-4 sm:grid-cols-2 lg:grid-cols-3">
+          {rows.map((row) => (
+            <div
+              key={row.category}
+              role="link"
+              tabIndex={0}
+              onClick={row.onClick}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  row.onClick?.();
+                }
+              }}
+              className="flex cursor-pointer flex-col gap-4 rounded-[18px] border border-border bg-panel-background p-5 transition-all hover:-translate-y-px hover:shadow-md"
+            >
+              <div className="flex h-[46px] w-[46px] items-center justify-center rounded-[14px] bg-highlight-50 text-highlight">
+                <Icon visual={row.icon} size="md" />
+              </div>
+              <div>
+                <div className="text-[17px] font-semibold leading-[1.3] tracking-[-0.01em] text-foreground">
+                  {row.name}
+                </div>
+                <div className="mt-0.5 text-[13px] text-muted-foreground">
+                  {row.count} {row.count === 1 ? "item" : "items"}
+                </div>
+              </div>
+              <div
+                className="mt-auto border-t border-border pt-4"
+                onClick={(e) => e.stopPropagation()}
+                onKeyDown={(e) => e.stopPropagation()}
+              >
+                <UsedByButton usage={row.usage} onItemClick={setAssistantId} />
+              </div>
+            </div>
+          ))}
+        </div>
       )}
     </>
   );

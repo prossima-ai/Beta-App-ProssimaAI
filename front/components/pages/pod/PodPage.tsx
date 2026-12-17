@@ -8,23 +8,29 @@ import {
   usePodTabs,
 } from "@app/hooks/useSpaceProjectTabs";
 import { useAuth, useWorkspace } from "@app/lib/auth/AuthContext";
+import { getSpaceIcon } from "@app/lib/spaces";
 import { useSpaceInfo } from "@app/lib/swr/spaces";
 import { useIsMobile } from "@app/lib/swr/useIsMobile";
 import {
+  Button,
   CheckCircle,
   Folder,
+  Icon,
   MessageChatSquare,
   Settings01,
   Spinner,
   Tabs,
   TabsList,
   TabsTrigger,
+  UserPlus01,
 } from "@uday-tt/sparkle";
+import { useState } from "react";
 
 export function PodPage() {
   const owner = useWorkspace();
   const { user } = useAuth();
   const podId = useActivePodId();
+  const [isInvitePanelOpen, setIsInvitePanelOpen] = useState(false);
 
   const {
     spaceInfo: podInfo,
@@ -74,8 +80,48 @@ export function PodPage() {
     );
   }
 
+  const podIcon = getSpaceIcon(podInfo);
+  const showPodActions =
+    podInfo.kind === "project" && (podInfo.isMember || !podInfo.isRestricted);
+
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden">
+      {showPodActions && (
+        <div className="flex shrink-0 flex-wrap items-start justify-between gap-4 border-b border-separator px-6 pb-3 pt-4">
+          <div className="flex min-w-0 items-start gap-3.5">
+            <div className="flex h-[46px] w-[46px] flex-none items-center justify-center rounded-[14px] bg-highlight-50 text-highlight">
+              <Icon visual={podIcon} size="md" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="truncate text-[22px] font-semibold tracking-[-0.02em] text-foreground">
+                {podInfo.name}
+              </h1>
+              <div className="mt-0.5 truncate text-[13px] text-muted-foreground">
+                {podInfo.description ? `${podInfo.description} · ` : ""}
+                Project pod · {podInfo.members.length}{" "}
+                {podInfo.members.length === 1 ? "member" : "members"}
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 pt-1">
+            <Button
+              variant="outline"
+              icon={UserPlus01}
+              label="Invite"
+              onClick={() => setIsInvitePanelOpen(true)}
+            />
+            <PodHeaderActions
+              isMember={podInfo.isMember}
+              isRestricted={podInfo.isRestricted}
+              members={podInfo.members}
+              owner={owner}
+              podId={podInfo.sId}
+              podName={podInfo.name}
+              user={user}
+            />
+          </div>
+        </div>
+      )}
       <Tabs
         value={currentTab}
         onValueChange={(value) => handleTabChange(value as PodTab)}
@@ -108,19 +154,6 @@ export function PodPage() {
               icon={Settings01}
             />
           </TabsList>
-
-          {podInfo.kind === "project" &&
-            (podInfo.isMember || !podInfo.isRestricted) && (
-              <PodHeaderActions
-                isMember={podInfo.isMember}
-                isRestricted={podInfo.isRestricted}
-                members={podInfo.members}
-                owner={owner}
-                podId={podInfo.sId}
-                podName={podInfo.name}
-                user={user}
-              />
-            )}
         </div>
 
         <PodPageContent
@@ -129,6 +162,8 @@ export function PodPage() {
           podUiPreferences={podUiPreferences}
           setPodUiPreferences={setPodUiPreferences}
           mutatePodInfo={mutatePodInfo}
+          isInvitePanelOpen={isInvitePanelOpen}
+          setIsInvitePanelOpen={setIsInvitePanelOpen}
         />
       </Tabs>
     </div>

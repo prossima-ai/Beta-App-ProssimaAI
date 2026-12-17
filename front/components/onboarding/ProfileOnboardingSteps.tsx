@@ -101,6 +101,7 @@ export function UserProfileStep({
         <div className="mb-3 flex items-center gap-2 md:hidden">
           <UdayLogoSquare className="h-8 w-8 rounded-lg" />
         </div>
+        <div className="mb-4 h-1 w-8 rounded-full bg-highlight" />
         <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-foreground">
           Hello, {formData.firstName || "there"}!
         </h1>
@@ -119,12 +120,16 @@ export function UserProfileStep({
         </p>
       </div>
       <div>
-        <p className="pb-2 text-[13.5px] font-medium text-muted-foreground">
-          Your name is:
-        </p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
+            <label
+              htmlFor="onboarding-first-name"
+              className="mb-1.5 block text-[13px] font-medium text-foreground"
+            >
+              First name
+            </label>
             <Input
+              id="onboarding-first-name"
               name="firstName"
               placeholder="First Name"
               value={formData.firstName}
@@ -142,7 +147,14 @@ export function UserProfileStep({
             )}
           </div>
           <div>
+            <label
+              htmlFor="onboarding-last-name"
+              className="mb-1.5 block text-[13px] font-medium text-foreground"
+            >
+              Last name
+            </label>
             <Input
+              id="onboarding-last-name"
               name="lastName"
               placeholder="Last Name"
               value={formData.lastName}
@@ -191,8 +203,14 @@ export function UserProfileStep({
           <p className="mt-1 text-sm text-red-500">{formErrors.jobType}</p>
         )}
       </div>
-      <div className="flex justify-end pt-2">
-        <Button label="Next" size="md" variant="highlight" onClick={onNext} />
+      <div className="flex items-center justify-between pt-2">
+        <span className="text-xs text-muted-foreground">Step 1 of 2</span>
+        <Button
+          label="Continue"
+          size="md"
+          variant="highlight"
+          onClick={onNext}
+        />
       </div>
     </div>
   );
