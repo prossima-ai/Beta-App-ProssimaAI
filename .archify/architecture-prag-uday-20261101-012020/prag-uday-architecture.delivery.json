@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "fdec7066-7f8d-4f8b-afc2-fd2467cd41a7",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/home/dust/dust/.archify/architecture-prag-uday-20261101-012020/candidate.json",
+  "output": "/home/dust/dust/.archify/architecture-prag-uday-20261101-012020/prag-uday-architecture.html",
+  "specification": {
+    "sha256": "a69a9ee2c4783fc36fd13892f58ee840ff6be4827684cec93142609c8292e6b7",
+    "bytes": 6311
+  },
+  "artifact": {
+    "sha256": "09e89e40c6070e0d513afba2cc917da43e9c0c72e0ebdf6ed3208b3931ed859f",
+    "bytes": 855427
+  }
+}

@@ -1,0 +1,316 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Prag RMPU — uday-native architecture",
+    "locale": "en",
+    "output": ".archify/architecture-prag-uday-20261101-012020/prag-uday-architecture.html",
+    "quality_profile": "showcase"
+  },
+  "components": [
+    {
+      "id": "railways",
+      "type": "external",
+      "label": "Indian Railways",
+      "sublabel": "POs + MAs by email",
+      "pos": [
+        20,
+        80
+      ],
+      "size": [
+        140,
+        60
+      ]
+    },
+    {
+      "id": "departments",
+      "type": "external",
+      "label": "Departments",
+      "sublabel": "QA · design · stores",
+      "pos": [
+        20,
+        170
+      ],
+      "size": [
+        140,
+        60
+      ]
+    },
+    {
+      "id": "operator",
+      "type": "external",
+      "label": "Operator (Prag)",
+      "sublabel": "approves changes one by one",
+      "pos": [
+        30,
+        420
+      ],
+      "size": [
+        130,
+        64
+      ]
+    },
+    {
+      "id": "llm",
+      "type": "cloud",
+      "label": "LiteLLM endpoint",
+      "sublabel": "OpenAI-compatible, structured output",
+      "pos": [
+        560,
+        80
+      ],
+      "size": [
+        150,
+        60
+      ]
+    },
+    {
+      "id": "gmail",
+      "type": "backend",
+      "label": "uday Gmail machinery",
+      "sublabel": "existing mail connections",
+      "tag": "planned intake (spec #341)",
+      "pos": [
+        230,
+        90
+      ],
+      "size": [
+        160,
+        64
+      ]
+    },
+    {
+      "id": "agent",
+      "type": "backend",
+      "label": "Prag Ops agent",
+      "sublabel": "tools over the engine API",
+      "tag": "in Prag workspace",
+      "pos": [
+        230,
+        240
+      ],
+      "size": [
+        160,
+        70
+      ]
+    },
+    {
+      "id": "spa",
+      "type": "frontend",
+      "label": "uday conversation UI",
+      "sublabel": "one pod per project — the only UI",
+      "pos": [
+        230,
+        420
+      ],
+      "size": [
+        160,
+        70
+      ]
+    },
+    {
+      "id": "extract",
+      "type": "backend",
+      "label": "Extraction (LLM)",
+      "sublabel": "PO & MA fields, quote-grounded",
+      "pos": [
+        560,
+        240
+      ],
+      "size": [
+        150,
+        64
+      ]
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "prag JSON API",
+      "sublabel": "Fastify · propose / approve / docs",
+      "tag": "match & plan inside",
+      "pos": [
+        560,
+        430
+      ],
+      "size": [
+        150,
+        70
+      ]
+    },
+    {
+      "id": "executor",
+      "type": "security",
+      "label": "Governed executor",
+      "sublabel": "the only write door",
+      "tag": "approval gate",
+      "pos": [
+        755,
+        430
+      ],
+      "size": [
+        150,
+        70
+      ]
+    },
+    {
+      "id": "db",
+      "type": "database",
+      "label": "Postgres",
+      "sublabel": "projects · lots · changes ledger",
+      "pos": [
+        755,
+        600
+      ],
+      "size": [
+        150,
+        64
+      ]
+    },
+    {
+      "id": "storage",
+      "type": "database",
+      "label": "Document store",
+      "sublabel": "sha256 content-addressed",
+      "pos": [
+        560,
+        600
+      ],
+      "size": [
+        150,
+        64
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "uday platform — the only UI",
+      "wraps": [
+        "gmail",
+        "agent",
+        "spa"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "prag engine — headless service",
+      "wraps": [
+        "extract",
+        "api",
+        "executor",
+        "storage",
+        "db"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "op-spa",
+      "from": "operator",
+      "to": "spa",
+      "label": "approves",
+      "variant": "emphasis"
+    },
+    {
+      "id": "spa-agent",
+      "from": "spa",
+      "to": "agent",
+      "label": "messages"
+    },
+    {
+      "id": "rw-gmail",
+      "from": "railways",
+      "to": "gmail",
+      "variant": "dashed"
+    },
+    {
+      "id": "dep-gmail",
+      "from": "departments",
+      "to": "gmail",
+      "label": "docs",
+      "variant": "dashed"
+    },
+    {
+      "id": "gmail-agent",
+      "from": "gmail",
+      "to": "agent",
+      "label": "intake push",
+      "variant": "dashed"
+    },
+    {
+      "id": "agent-api",
+      "from": "agent",
+      "to": "api",
+      "label": "tools: propose · approve",
+      "variant": "security"
+    },
+    {
+      "id": "api-extract",
+      "from": "api",
+      "to": "extract",
+      "label": "PO / MA text"
+    },
+    {
+      "id": "extract-llm",
+      "from": "extract",
+      "to": "llm",
+      "label": "JSON-schema prompts"
+    },
+    {
+      "id": "api-exec",
+      "from": "api",
+      "to": "executor",
+      "label": "approved only",
+      "variant": "security",
+      "labelDy": -26
+    },
+    {
+      "id": "exec-db",
+      "from": "executor",
+      "to": "db",
+      "label": "apply + serials",
+      "variant": "emphasis"
+    },
+    {
+      "id": "api-db",
+      "from": "api",
+      "to": "db",
+      "label": "proposals · reads"
+    },
+    {
+      "id": "api-storage",
+      "from": "api",
+      "to": "storage",
+      "label": "sha256 docs"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "rose",
+      "title": "The approval rule",
+      "items": [
+        "The LLM can only propose — it never writes",
+        "Governed executor is the single write door, after operator approval",
+        "Every extracted value carries its document quote; corrections apply as edited"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Built vs planned",
+      "items": [
+        "Engine, API and records: built — 108 tests, 10 of 15 work packages merged",
+        "uday wiring (agent tools, Gmail intake, approval cards): the next build step",
+        "Standalone minimal UI is frozen and retires at cutover — uday is the only surface"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Records kept",
+      "items": [
+        "Postgres: projects, lots, pending_actions, changes, documents, requirements, master data",
+        "Change ledger: dense per-project serials — a rejection never consumes a number",
+        "Document store: sha256 content-addressed files"
+      ]
+    }
+  ]
+}

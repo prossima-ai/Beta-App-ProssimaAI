@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "/home/dust/dust/.archify/architecture-prag-uday-20261101-012020/candidate.json",
+    "sha256": "a69a9ee2c4783fc36fd13892f58ee840ff6be4827684cec93142609c8292e6b7",
+    "bytes": 6311
+  },
+  "artifact": {
+    "path": "/home/dust/dust/.archify/architecture-prag-uday-20261101-012020/prag-uday-architecture.html",
+    "sha256": "09e89e40c6070e0d513afba2cc917da43e9c0c72e0ebdf6ed3208b3931ed859f",
+    "bytes": 855427
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/home/dust/dust/.archify/architecture-prag-uday-20261101-012020/prag-uday-architecture.finalize.json",
+    "summaryReceipt": "/home/dust/dust/.archify/architecture-prag-uday-20261101-012020/prag-uday-architecture.finalize-summary.json",
+    "browserCheckReceipt": "/home/dust/dust/.archify/architecture-prag-uday-20261101-012020/prag-uday-architecture.browser-check.json"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.2.0",
+    "availableVersion": "3.2.0",
+    "releaseNotes": null,
+    "checkedAt": "2026-10-31T22:21:22.908Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 9043,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

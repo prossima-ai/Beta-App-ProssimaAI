@@ -2,6 +2,86 @@
 
 # Work history
 
+## SANDBOX/COMPUTER REVIVED END-TO-END — "read jpg image with sandbox" was FOUR stacked failures (missing E2B template; UDAY_SANDBOX_JWT_SECRET never wired into front task defs; egress proxy on pre-rebrand image rejecting every uday-* token; API host not in proxy allowlist) — ALL fixed live + verified through the REAL tool path via an in-prod one-off-task harness; TF convergence on ws-4/sandbox-prod-env-fixes (local); follow-ups #529-#533 (added 2026-12-06)
+
+**The four layers, each verified live:** (A) E2B template `uday-base_0-8-61` did not
+exist (every create 404'd) — rebuilt from a throwaway worktree (one-off-registry.patch:
+sha256-verified local binaries replacing the two anonymous curl downloads), template
+`e3z2ngp8yu9naz2813au`, content check 0 missing. (B) `UDAY_SANDBOX_JWT_SECRET` was
+OPTIONAL_FRONT + referenced by NOTHING (ecs_app.tf comment literally said
+"unreferenced") → every sandbox__bash threw "is required but not set" AFTER the
+sandbox existed — and wrappers.ts only logs RETURNED Errs, not THROWN exceptions, so
+logs showed nothing. Registered front-api:36/front-workers:60 (one secret line each),
+preflighted in-container, rolled. (C) egress-proxy ran pre-rebrand `dust/egress-proxy`
+(digest 0eff4306, issuer/aud "dust-*") → invalid_claims on every token the rebranded
+front mints → ALL sandbox networking dead since ~Nov 6. The post-rebrand
+`uday/egress-proxy` image existed unused in ECR; registered :5 (image swap) + rolled
+(digest 624a293b). (D) `EGRESS_PROXY_ALLOWED_DOMAINS` never set; policy bucket empty
+→ even with (C) fixed the sandbox couldn't reach the platform API — added
+api.prossimatech.com (:4→:5).
+
+**The verification method (reusable):** a one-off ECS task on the NEW task-def
+revision running a harness INSIDE the front-api image (/tmp/h.ts via `npx tsx`,
+gzip+base64 through container overrides) that imports the REAL
+`runSandboxBashTool` + `Authenticator.fromUserIdAndWorkspaceId` +
+`getAgentLoopDataWithAuth` and drives the user's own conversation — create/wake
+(betaPause→wake with S3 remount + egress restart), exec+output, child-action loop
+(dsbx tools files list → action → worker → poll, 4.3s), api healthz HTTP 200 from
+inside the sandbox, example.com DENIED with the agent-facing
+`<network_proxy_logs>` line, PIL opens all uploaded images, python/node/dsbx
+toolchain, timeout path exit 124. Scripts: .scratch/sbx-diag/{harness.ts,
+run_harness.py,live_ops.py,env_matrix.py}. Reaper facts: sleep 10min/pending 30min/
+destroy 4d defaults; ECS task IP flap (152.58→122.172) was the user's mobile network.
+
+**Found on the way (tickets):** #529 sandbox /call route resolves JIT servers with
+attachments:[] → conversation_files/query_tables NOT callable from inside the
+sandbox (GET lists them; create_child_action.ts diverges from run_model.ts);
+#530 upload "just loading" = racing duplicate content POSTs on one file row — the
+slow original hit "File upload timed out" 500 (125s) and markAsFailed CLOBBERED the
+ready state the fast retry had already written (row failed, storage complete);
+#531 upload write streams never set ContentType → files tool reports octet-stream →
+files__cat never emits vision blocks for uploaded images (DB says image/png; the
+sandbox/PIL path works — only direct vision is broken); #532 TF apply owed for
+ws-4/sandbox-prod-env-fixes (0e116aee15: secret into d2_front_common_secrets +
+REQUIRED_FRONT, allowlist env in egress.tf; contract check 41 keys green, fmt+
+validate clean — until applied, an unrelated front apply re-registers from stale
+main and strips the live entries, #278 class); #533 STATUS_PAGE_API_TOKEN unset →
+/api/app-status 500s.
+
+**Gotchas:** CloudWatch get-log-events returns NO message/event id — dedupe
+same-millisecond lines on (timestamp, message) or you'll read garbage loops;
+pino levels in front logs are STRINGS ("level":"error") but the egress-proxy
+emits them differently — pattern-quote per group. `aws logs filter-log-events
+--filter-pattern '"level":"error"'` found 0 while the raw events carried exactly
+that string — use '"err"' / field-specific patterns instead. E2B REST
+GET /sandboxes with the prod key is the ground truth for live sandboxes (SDK
+.list returns a paginator). Task-def revision :N describe needs the FULL family
+name (prossima-prod-front-api:36). files table has NO sId column (sIds are
+computed). A 500 "File upload timed out." comes from the ROUTE-level timeout in
+files/[fileId]/index.ts:363, distinct from PROCESSING_TIMEOUT_MS.
+
+**Continued same session (PR #534 era):** the user authored #534 (S3 list
+ContentType enrichment + image OCR in extract_text + sandbox 0.8.62 w/
+tesseract); reviewed in-session (premise verified live — objects DO carry
+image/png, list-side defect only), merged 981b2b54. Template build hit a
+3-mechanism storm (WSL2 flap kills SDK uploads mid-stream → forever-waiting
+husks; each new request supersedes+errors the previous queued one; the one
+full-upload attempt errored server-side 2m23s in — TRANSIENT, proven by a
+retry-loop survivor going ready; ECS one-off 512MB OOM'd before its request
+landed). AWS-side build path prepared (payload via presigned S3 URLs into a
+one-off front-api task) but unneeded beyond diagnosis; payload+creds deleted.
+Deployed front-api:37 / front-workers:61 (digests 2f4bb5e1/0bd5598 = 981b2b5)
+and verified LIVE: files__list shows (image/png); extract_text OCR'd the
+uploaded screenshot (Tika full, 2KB .extracted.txt); user's conversation
+sandbox kill-requested (SandboxResource.requestKill via harness) and
+recreated from 0.8.62 with tesseract 5.3.4 + pytesseract reading text; #531
+closed on evidence. New gotchas: run-task one-offs at 512MB OOM on heavy
+scripts (override cpu/memory); describe-task-definition fam:latest rejected —
+use the service's current ARN; E2B free-tier build logs EMPTY — build status
+transitions are the only diagnostic; a building build's finishedAt shows the
+START time; register-task-definition from the service ARN re-resolves :latest
+digests (the standard image-roll procedure).
+
 ## POD-URI SELF-HEAL + GITHUB UNCONNECTED GUARD — the screenshot's two failures (bare -32602 on fabricated dustPod uris; @me searches silently anonymous) root-caused live then fixed in PR #415 (open, CI green, pr-review ledger 3 fixed + 1 question) — worktree dust-toolhard (added 2026-11-05)
 
 **The diagnosis (byte-pinned in prod DB, conversation 283 / agentMessage 387):**
@@ -4622,3 +4702,140 @@ fail; decide chat-only vs drop); /api/app-status 500 since ≥Dec-2
 (STATUS_PAGE_API_TOKEN unset); 5 services still pull stale dust/* ECR repos.
 Change reports: change-reports/2026-12-03-model-picker-servability.md
 (Continued sections 2026-12-04 deploy + fix round).
+
+## PLATFORM HEALTH CHECK — sandbox / Temporal / agents / tool calls all verified healthy live; the `files__cat` "signed URLs instead of vision blocks" failure is FIXED and proven on two real MA_Reader runs the same day; four defects no alarm covers: core's TableUpsertsBackgroundWorker dead 14 days, conversation titles 100% failing (own gpt-5.1 picker), in-app notifications never provisioned (Novu stand-in — corrected Dec 16), and "109 stuck messages" was a misread; root causes of all four pinned Dec 16 (added 2026-12-15)
+
+**The ask:** "is everything, sandbox, temporal, agent, tool calls and other
+things work fine?" + whether the pasted `files__cat` failure (Dec 13) was
+solved. Read-only on the product: ~17 one-off front-api:39 tasks (all stopped)
++ CLI + curl; nothing deployed, restarted, written or approved. Evidence
+`.scratch/health-1215/out_*.{log,txt}`; report
+`change-reports/2026-12-15-platform-health-check.md`.
+
+**Healthy at 15:10–16:35 IST:** healthz/ready/startup 200 on commit `69e080f`
+(PR #541 build; front-api:39 a1096308 / front-workers:64 553efc74 == ECR
+latest); sign-in token exchange answers `invalid_grant` (not `invalid_client`);
+12 ECS services running==desired; 40/40 alarms OK. Temporal `:15` on the app
+RDS: 482 completed / 0 failed in 24h, 15 task queues all with a live poller, 9
+schedules firing, custom search attributes present
+(`config.customSearchAttributeAliases` KeywordList01→conversationId,
+KeywordList02→workspaceId). Sandbox static config intact on the live defs
+(JWT secret, E2B key, allowlist `api.prossimatech.com`); sandbox live via the
+REAL `runSandboxBashTool` path at 10:27Z: wake 1s, S3 remount, egress healthy
+7s, `api.prossimatech.com` 200, `example.com` denied by the allowlist. 7 days:
+30 `sandbox__bash` and 106 `files__cat` succeeded; tool errors are wrong agent
+inputs except the Docs-API and `semantic_search` ones in (5).
+
+**Vision fix proven on real work (not a synthetic probe):** MA_Reader (the
+failing agent), msg 890 at 09:49Z and again msg 902 at 10:31Z — `files__cat` on
+`pages/page-1.jpg` / `page-2.jpg` returned `model-vision-image` items
+(3796/3797, 3915/3917), narration "Both pages read and verified. Writing the
+extract now.", `succeeded` in 25 s, no OCR fallback. Dec 12's run: "The tool
+returned signed URLs rather than rendering the image inline … report a tooling
+failure". Intake_Verifier read both pages in ONE parallel step (the PR #541
+review's open "parallel interleave" question) → Confirmed. No active agent
+instructions carry the old OCR workaround.
+
+**Corrections to standing notes:** `status='created'` is NOT stuck — it is the
+designed waiting state (blocked action / question / child). Of 109: 108 parked
+(`send_mail__send_mail` validation ×7, `get_labels` auth ×4,
+`ask_user_question` ×2, …), 1 live run, 0 never-launched; their Temporal
+workflows closed cleanly (62/188 events). The "103 stuck messages" in the
+cost-400 notes are these. All 84 "Unknown error from OpenAI" in front-workers
+over 7 days are ONE feature, `conversation_title_suggestion` (front-api's 5
+not broken down).
+
+**Found — none alarmed, none fixed:**
+(1) **core `TableUpsertsBackgroundWorker` dead since Dec 1 13:45:44Z** —
+`Error in loop: Broken pipe (os error 32)` once per second (86,288/day, ~1.2M
+lines). Cause pinned: ElastiCache "Applying modification to cache node type"
+13:33–13:48Z Dec 1 dropped the worker's ONE Redis connection (`redis_conn` is a
+fixed field; `main_loop` logs + sleeps 1s and never reconnects — the earlier
+fix only retries *construction*). Impact today: none — zero table upserts
+since ≥Nov 20 and `TABLE_UPSERT` hlen=0. Latent: any future upsert would never
+merge. Fix = restart core (fresh connection) + reconnect on error in
+`core/src/databases/table_upserts_background_worker.rs` + a core ERROR-rate
+alarm.
+(2) **Titles:** `front/lib/api/assistant/conversation/title.ts:270`
+`getFastModelConfig` returns `GPT_5_1_MODEL_CONFIG` whenever `openai` is
+whitelisted — its own hardcoded ladder bypasses the Oct-13 servable-first lists
+(`getSmallWhitelistedModel` is only the fallback). No OpenAI key → every
+suggestion fails ("Title generation failed, skipped."); trigger conversations
+have NULL titles.
+(3) **In-app notifications (Novu) were never provisioned** — CORRECTED Dec
+16; first written here as "approval notifications dropped". `workflow_not_found`
+is Novu's per-event error, not Temporal's. No Prossima Novu account exists:
+`NOVU_SECRET_KEY` is the documented stand-in added 2026-08-21 (`ae9adf64c2`,
+the @novu/framework Client reads it at module load and crashed first boot;
+ecs_app.tf:2182), and `.env.prossima:21` says "an inert identifier until a
+Prossima Novu account exists … notifications stay off". The 13 code-defined
+workflows were never synced (no `novu dev`/`launch` step in CI, deploy scripts
+or Dockerfiles). The server still fires triggers (`notifyManualActionRequired`
+at run_tool.ts:450, run_model_and_create_actions_wrapper.ts:292,
+create_child_action.ts:260 — only for users with sound notifications on; plus
+project-new-conversation, conversation-unread, pod-added-as-member) and every
+one fails: 104 in 14 days. NOT why scheduled runs park — the pending approval
+is visible in the UI and resumes when a person approves.
+(4) **Fireworks grammar error is fatal:** Intake_Writer msg 893 `failed`
+10:21Z — `minimax-m3p1-flash` "Grammar verification failed … please retry",
+once in 7 days. It arrives with no HTTP status → `streamErrorToErrorEvent`
+default branch → `unknown_error`, `isRetryable:false`, user sees "An
+unexpected error occurred". Map it retryable + surface the provider text.
+(5) Minor: 4×500 "Failed to retry blocked actions." on
+`…/retry?blocked_only=true` during approvals today (the route swallows the
+inner error; the runs resumed anyway); `githubProcessIndexFileActivity` retry
+loop still at 10,444 failures/24h; `/api/app-status` 500 (#533) 131/24h;
+Google **Docs** API disabled on project 1008992785046 (Sheets is on); sandbox
+rows 38/39/40 `sleeping` in the DB but gone from E2B (benign: the `sleeping`
+branch of `ensureActive` falls through to recreation; only `pending_approval`
+hard-fails, and no row is in it); 12 stale action rows
+(`running` / `ready_allowed_implicitly`, Sep–Dec 9); Elasticsearch readiness
+38 timeouts / 2882 in 24h.
+
+**Probe gotchas (reusable — `.scratch/health-1215/`):** ECS caps the WHOLE
+container override at 8192 chars → gzip+b64 script AND args into the command,
+keep SQL probes tiny (`probe_sql.ts`). Temporal server 1.25 reports custom
+attributes ONLY as `config.customSearchAttributeAliases`; the legacy
+`searchAttributes` map is `{}` — reading it as "MISSING" is a false flag.
+Visibility query spelling is `conversationId` (lower-case c, as in
+`agent_loop/terminate.ts`); `ConversationId` → INVALID_ARGUMENT. SDK 1.15:
+`client.connection.workflowService` (no `.service`), `describeTaskQueue` needs
+`versions:[{version:"default",type}]`, visibility rows are flat (`workflowId`,
+`status` is an enum object, timestamps are `Date`), closed histories live 72h.
+DB: `agent_mcp_actions."toolConfiguration"->>'name'` (camelCase MUST be
+double-quoted), outputs in `agent_mcp_action_output_items`, the action↔step
+join is `agent_step_content_tool_executions` (`stepContentId` is NOT a key into
+`agent_step_contents.id`), errors in `"errorCode"/"errorMessage"`. This box
+has no boto3 and the distro awscli's vendored botocore cannot assume the role
+("ARN is invalid") → shell out to `aws --profile prossima-tf logs start-query`;
+Logs Insights `sort bin(1h)` is a parse error (alias it); `aws --query` cannot
+index a hyphenated key with backticks. E2B `/sandboxes` now returns ISO
+`startedAt` (the Dec-6 `sbx-diag/e2b_sandboxes.py` crashes) and lists paused
+sandboxes only with `?state=paused`. API routes live in `front-api/routes/`,
+not `front/routes`. Raw `out_*.log` files hold workspace business content —
+keep them untracked.
+
+**Root causes (pinned Dec 16 to code — report Continued section):** (1)
+`redis_conn` is a fixed field created once in `new()`, `hgetall`'d first in
+every `loop_iteration()`; `redis 0.24` `aio::Connection` never reconnects
+(the crate's `ConnectionManager` sits behind the `connection-manager` feature,
+not enabled); the readiness probe and every other core Redis user open a FRESH
+connection per call, which is why they report ok; `ca4c3654de` only made
+*construction* retry. (2) `title.ts:270` `getFastModelConfig` returns
+`GPT_5_1_MODEL_CONFIG` on whitelist alone; no OpenAI key exists under any
+name → SDK `OpenAIError("Missing credentials…")` → not an `APIError` →
+`classifyStreamError` → `unknown_error`; 0 of 762 conversations carry the
+"Triggered - " prefix, i.e. titles have NEVER worked here. (3) unprovisioned
+Novu, see above. (4) mid-stream errors arrive as `new APIError(undefined, …)`
+(openai `core/streaming.ts:70`) → `streamErrorToErrorEvent` switches on
+`error.status` only → `unknown_error` → `mapErrorType` (transitionLLM.ts:400)
+says not retryable → `run_model.ts:917` publishes the generic text; the
+`RUN_MODEL_MAX_RETRIES = 5` budget is never used. A 400 would ALSO be
+non-retryable (`invalid_request_error`), so recognition must be by content.
+Common thread: all four log at ERROR and none has an alarm (all 40 alarms are
+infrastructure).
+
+**Owed / operator calls:** restart core + worker reconnect + alarm; title
+picker → servable list; Fireworks grammar error retryable; decide Novu
+(provision + sync the 13 workflows, or stop firing triggers); reconcile
+sleeping sandbox rows; enable the Docs API if Docs writes are wanted.

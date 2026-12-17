@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "a47d9326-2abe-4f9c-b965-b028cc536f6c",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/home/dust/dust/.archify/architecture-aws-prod-20261105-181957/candidate.json",
+  "output": "/home/dust/dust/.archify/architecture-aws-prod-20261105-181957/aws-prod.html",
+  "specification": {
+    "sha256": "e252d5b5527b224e5c4266beb343a9687741a719950a01111456e28be9795df7",
+    "bytes": 20079
+  },
+  "artifact": {
+    "sha256": "ec30b31c6cf5b842fd60a18160ece85fd2108d6aa98696c0566334c9887455a3",
+    "bytes": 895609
+  }
+}

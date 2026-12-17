@@ -1,0 +1,1041 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Prossima Production \u2014 AWS ap-southeast-2",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": ".archify/architecture-aws-prod-20261105-181957/aws-prod.html",
+    "repository": {
+      "url": "https://github.com/prossima-ai/Beta-App-ProssimaAI.git",
+      "revision": "39d1acef0e3de060718b9f93e4ba3e2d7b7da6ab"
+    }
+  },
+  "components": [
+    {
+      "id": "users",
+      "type": "external",
+      "label": "Users",
+      "sublabel": "browser",
+      "pos": [
+        40,
+        40
+      ],
+      "size": [
+        130,
+        56
+      ],
+      "sources": [
+        {
+          "path": "infra/aws/ecs_app.tf",
+          "line": 831,
+          "end_line": 877
+        }
+      ]
+    },
+    {
+      "id": "spa",
+      "type": "external",
+      "label": "SPA \u2014 Hostinger",
+      "sublabel": "uday.prossimatech.com (static)",
+      "pos": [
+        215,
+        40
+      ],
+      "size": [
+        160,
+        64
+      ],
+      "sources": [
+        {
+          "path": "infra/aws/ecs_app.tf",
+          "line": 831,
+          "end_line": 890
+        }
+      ]
+    },
+    {
+      "id": "e2b",
+      "type": "external",
+      "label": "E2B sandbox cloud",
+      "sublabel": "agent sandbox runtime",
+      "pos": [
+        1180,
+        40
+      ],
+      "size": [
+        150,
+        56
+      ],
+      "sources": [
+        {
+          "path": "infra/aws/ecr.tf",
+          "line": 387,
+          "end_line": 423
+        },
+        {
+          "path": "infra/aws/egress.tf",
+          "line": 69,
+          "end_line": 130
+        }
+      ]
+    },
+    {
+      "id": "github",
+      "type": "external",
+      "label": "GitHub Actions",
+      "sublabel": "OIDC \u00b7 self-hosted runner",
+      "pos": [
+        1408,
+        40
+      ],
+      "size": [
+        150,
+        56
+      ],
+      "sources": [
+        {
+          "path": "infra/aws/ecr.tf",
+          "line": 149,
+          "end_line": 290
+        }
+      ]
+    },
+    {
+      "id": "alb",
+      "type": "cloud",
+      "label": "ALB \u2014 api",
+      "sublabel": "3 AZ \u00b7 :443 \u00b7 logs 90d",
+      "pos": [
+        240,
+        160
+      ],
+      "size": [
+        150,
+        64
+      ],
+      "sources": [
+        {
+          "path": "infra/aws/alb.tf",
+          "line": 209,
+          "end_line": 353
+        }
+      ]
+    },
+    {
+      "id": "nat",
+      "type": "cloud",
+      "label": "NAT gateway",
+      "sublabel": "\u00d71 (was 3) \u00b7 $0.045/GB",
+      "pos": [
+        1180,
+        160
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "sources": [
+        {
+          "path": "infra/aws/vpc.tf",
+          "line": 59,
+          "end_line": 138
+        }
+      ]
+    },
+    {
+      "id": "egress_nlb",
+      "type": "cloud",
+      "label": "Egress NLB",
+      "sublabel": "2 static EIPs \u00b7 cross-zone",
+      "pos": [
+        1408,
+        160
+      ],
+      "size": [
+        160,
+        60
+      ],
+      "sources": [
+        {
+          "path": "infra/aws/egress.tf",
+          "line": 69,
+          "end_line": 210
+        }
+      ]
+    },
+    {
+      "id": "front_workers",
+      "type": "backend",
+      "label": "front-workers",
+      "sublabel": "1 / 4 GB \u00b7 agent loops",
+      "pos": [
+        40,
+        310
+      ],
+      "size": [
+        160,
+        64
+      ],
+      "sources": [
+        {
+          "path": "infra/aws/ecs_app.tf",
+          "line": 2193,
+          "end_line": 2266
+        }
+      ]
+    },
+    {
+      "id": "front_api",
+      "type": "backend",
+      "label": "front-api",
+      "sublabel": "1 / 2 GB \u00b7 :3000",
+      "pos": [
+        268,
+        310
+      ],
+      "size": [
+        160,
+        64
+      ],
+      "sources": [
+        {
+          "path": "infra/aws/ecs_app.tf",
+          "line": 2131,
+          "end_line": 2192
+        }
+      ]
+    },
+    {
+      "id": "core",
+      "type": "backend",
+      "label": "core",
+      "sublabel": "1 / 2 GB \u00b7 Rust :3001",
+      "pos": [
+        496,
+        310
+      ],
+      "size": [
+        150,
+        64
+      ],
+      "sources": [
+        {
+          "path": "infra/aws/ecs_app.tf",
+          "line": 927,
+          "end_line": 1042
+        }
+      ]
+    },
+    {
+      "id": "oauth",
+      "type": "backend",
+      "label": "oauth",
+      "sublabel": "0.5 / 1 GB \u00b7 :3006",
+      "pos": [
+        724,
+        310
+      ],
+      "size": [
+        150,
+        64
+      ],
+      "sources": [
+        {
+          "path": "infra/aws/ecs_app.tf",
+          "line": 1043,
+          "end_line": 1207
+        }
+      ]
+    },
+    {
+      "id": "connectors",
+      "type": "backend",
+      "label": "connectors \u00d72",
+      "sublabel": "api + workers \u00b7 1 / 2 GB each",
+      "pos": [
+        952,
+        310
+      ],
+      "size": [
+        170,
+        64
+      ],
+      "sources": [
+        {
+          "path": "infra/aws/ecs_app.tf",
+          "line": 1208,
+          "end_line": 1265
+        },
+        {
+          "path": "infra/aws/ecs_app.tf",
+          "line": 1442,
+          "end_line": 1534
+        }
+      ]
+    },
+    {
+      "id": "datadog_agent",
+      "type": "backend",
+      "label": "datadog-agent",
+      "sublabel": "0.25 / 0.5 GB \u2192 Datadog",
+      "pos": [
+        1180,
+        310
+      ],
+      "size": [
+        160,
+        64
+      ],
+      "sources": [
+        {
+          "path": "infra/aws/datadog_agent.tf",
+          "line": 100,
+          "end_line": 190
+        }
+      ]
+    },
+    {
+      "id": "temporal",
+      "type": "backend",
+      "label": "Temporal",
+      "sublabel": "1 / 2 GB \u00b7 :7233 \u00b7 1.25.2",
+      "pos": [
+        40,
+        480
+      ],
+      "size": [
+        160,
+        64
+      ],
+      "sources": [
+        {
+          "path": "infra/aws/temporal.tf",
+          "line": 408,
+          "end_line": 502
+        },
+        {
+          "path": "infra/aws/temporal.tf",
+          "line": 568,
+          "end_line": 618
+        }
+      ]
+    },
+    {
+      "id": "litellm",
+      "type": "backend",
+      "label": "LiteLLM proxy",
+      "sublabel": "0.5 / 1 GB \u00b7 :4000 \u00b7 Bedrock IAM",
+      "pos": [
+        1180,
+        480
+      ],
+      "size": [
+        150,
+        64
+      ],
+      "sources": [
+        {
+          "path": "infra/aws/ecs_app.tf",
+          "line": 1635,
+          "end_line": 1732
+        },
+        {
+          "path": "infra/aws/ecs_app.tf",
+          "line": 422,
+          "end_line": 470
+        }
+      ]
+    },
+    {
+      "id": "tika",
+      "type": "backend",
+      "label": "tika",
+      "sublabel": "1 / 4 GB \u00b7 OCR/extract",
+      "pos": [
+        724,
+        480
+      ],
+      "size": [
+        150,
+        64
+      ],
+      "sources": [
+        {
+          "path": "infra/aws/ecs_app.tf",
+          "line": 1536,
+          "end_line": 1634
+        }
+      ]
+    },
+    {
+      "id": "web_session",
+      "type": "backend",
+      "label": "web-session",
+      "sublabel": "0.25 / 0.5 GB \u00b7 browserless",
+      "pos": [
+        952,
+        480
+      ],
+      "size": [
+        160,
+        64
+      ],
+      "sources": [
+        {
+          "path": "infra/aws/ecs_app.tf",
+          "line": 1733,
+          "end_line": 1802
+        }
+      ]
+    },
+    {
+      "id": "egress_proxy",
+      "type": "backend",
+      "label": "egress-proxy",
+      "sublabel": "0.25 / 0.5 GB \u00b7 JWT gate",
+      "pos": [
+        1408,
+        480
+      ],
+      "size": [
+        160,
+        64
+      ],
+      "sources": [
+        {
+          "path": "infra/aws/egress.tf",
+          "line": 212,
+          "end_line": 400
+        }
+      ]
+    },
+    {
+      "id": "rds_temporal",
+      "type": "database",
+      "label": "RDS temporal",
+      "sublabel": "t4g.small \u00b7 20 GB \u00b7 single-AZ",
+      "pos": [
+        40,
+        650
+      ],
+      "size": [
+        160,
+        64
+      ],
+      "sources": [
+        {
+          "path": "infra/aws/temporal.tf",
+          "line": 200,
+          "end_line": 284
+        }
+      ]
+    },
+    {
+      "id": "rds_app",
+      "type": "database",
+      "label": "RDS app \u00b7 5 DBs",
+      "sublabel": "t4g.small \u00b7 50 GB \u00b7 single-AZ",
+      "pos": [
+        268,
+        650
+      ],
+      "size": [
+        170,
+        64
+      ],
+      "sources": [
+        {
+          "path": "infra/aws/rds.tf",
+          "line": 173,
+          "end_line": 235
+        }
+      ]
+    },
+    {
+      "id": "redis_main",
+      "type": "database",
+      "label": "Redis main",
+      "sublabel": "t4g.small \u00d71 \u00b7 shared",
+      "pos": [
+        496,
+        650
+      ],
+      "size": [
+        160,
+        64
+      ],
+      "sources": [
+        {
+          "path": "infra/aws/elasticache.tf",
+          "line": 63,
+          "end_line": 123
+        }
+      ]
+    },
+    {
+      "id": "qdrant",
+      "type": "database",
+      "label": "Qdrant \u00d72 EC2",
+      "sublabel": "2\u00d7 t4g.medium \u00b7 50 GB ea",
+      "pos": [
+        724,
+        650
+      ],
+      "size": [
+        160,
+        64
+      ],
+      "sources": [
+        {
+          "path": "infra/aws/qdrant.tf",
+          "line": 323,
+          "end_line": 433
+        },
+        {
+          "path": "infra/aws/qdrant.tf",
+          "line": 546,
+          "end_line": 602
+        }
+      ]
+    },
+    {
+      "id": "opensearch",
+      "type": "database",
+      "label": "OpenSearch",
+      "sublabel": "t3.small \u00d72 \u00b7 2 AZ \u00b7 20 GB",
+      "pos": [
+        1180,
+        650
+      ],
+      "size": [
+        160,
+        64
+      ],
+      "sources": [
+        {
+          "path": "infra/aws/opensearch.tf",
+          "line": 77,
+          "end_line": 140
+        }
+      ]
+    },
+    {
+      "id": "redis_cache",
+      "type": "database",
+      "label": "Redis cache",
+      "sublabel": "t4g.micro \u00d71 \u00b7 cache-only",
+      "pos": [
+        1408,
+        650
+      ],
+      "size": [
+        160,
+        64
+      ],
+      "sources": [
+        {
+          "path": "infra/aws/elasticache.tf",
+          "line": 125,
+          "end_line": 170
+        }
+      ]
+    },
+    {
+      "id": "s3_app",
+      "type": "cloud",
+      "label": "S3 app \u00d710",
+      "sublabel": "buckets \u00b7 \u2190 CF OAC \u00b7 IT 30d",
+      "pos": [
+        40,
+        850
+      ],
+      "size": [
+        170,
+        64
+      ],
+      "sources": [
+        {
+          "path": "infra/aws/s3.tf",
+          "line": 30,
+          "end_line": 44
+        },
+        {
+          "path": "infra/aws/s3.tf",
+          "line": 67,
+          "end_line": 102
+        }
+      ]
+    },
+    {
+      "id": "s3_ops",
+      "type": "cloud",
+      "label": "S3 ops logs",
+      "sublabel": "trail 365d \u00b7 ALB logs 90d",
+      "pos": [
+        268,
+        850
+      ],
+      "size": [
+        160,
+        64
+      ],
+      "sources": [
+        {
+          "path": "infra/aws/cloudtrail.tf",
+          "line": 37,
+          "end_line": 44
+        },
+        {
+          "path": "infra/aws/alb.tf",
+          "line": 111,
+          "end_line": 119
+        }
+      ]
+    },
+    {
+      "id": "audit",
+      "type": "cloud",
+      "label": "CloudTrail + Config",
+      "sublabel": "org trail \u00b7 scoped recorder",
+      "pos": [
+        496,
+        850
+      ],
+      "size": [
+        160,
+        64
+      ],
+      "sources": [
+        {
+          "path": "infra/aws/cloudtrail.tf",
+          "line": 12,
+          "end_line": 36
+        },
+        {
+          "path": "infra/aws/account.tf",
+          "line": 26,
+          "end_line": 94
+        }
+      ]
+    },
+    {
+      "id": "secrets",
+      "type": "security",
+      "label": "Secrets Manager",
+      "sublabel": "7 families \u00b7 JSON env",
+      "pos": [
+        724,
+        850
+      ],
+      "size": [
+        160,
+        64
+      ],
+      "sources": [
+        {
+          "path": "infra/aws/ecs_app.tf",
+          "line": 60,
+          "end_line": 222
+        }
+      ]
+    },
+    {
+      "id": "ecr",
+      "type": "cloud",
+      "label": "ECR \u00d711",
+      "sublabel": "11 repos \u00b7 keep-8 \u00b7 BASIC",
+      "pos": [
+        952,
+        850
+      ],
+      "size": [
+        170,
+        64
+      ],
+      "sources": [
+        {
+          "path": "infra/aws/ecr.tf",
+          "line": 14,
+          "end_line": 70
+        },
+        {
+          "path": "infra/aws/ecr.tf",
+          "line": 387,
+          "end_line": 408
+        }
+      ]
+    },
+    {
+      "id": "observability",
+      "type": "cloud",
+      "label": "CloudWatch + SNS",
+      "sublabel": "19 alarms \u00b7 SNS \u00b7 $1.2k budget",
+      "pos": [
+        1180,
+        850
+      ],
+      "size": [
+        180,
+        64
+      ],
+      "sources": [
+        {
+          "path": "infra/aws/alarms.tf",
+          "line": 43,
+          "end_line": 102
+        },
+        {
+          "path": "infra/aws/budget.tf",
+          "line": 19,
+          "end_line": 59
+        }
+      ]
+    },
+    {
+      "id": "cf",
+      "type": "cloud",
+      "label": "CloudFront assets",
+      "sublabel": "avatars \u00b7 OAC \u2192 S3 uploads",
+      "pos": [
+        1408,
+        850
+      ],
+      "size": [
+        160,
+        64
+      ],
+      "sources": [
+        {
+          "path": "infra/aws/cloudfront.tf",
+          "line": 52,
+          "end_line": 105
+        }
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "AWS ap-southeast-2 \u00b7 acct 372303522230 (org master)",
+      "pad": 26,
+      "wraps": [
+        "alb",
+        "nat",
+        "egress_nlb",
+        "front_workers",
+        "front_api",
+        "core",
+        "oauth",
+        "connectors",
+        "datadog_agent",
+        "temporal",
+        "litellm",
+        "tika",
+        "web_session",
+        "egress_proxy",
+        "rds_temporal",
+        "rds_app",
+        "redis_main",
+        "qdrant",
+        "opensearch",
+        "redis_cache",
+        "s3_app",
+        "s3_ops",
+        "audit",
+        "secrets",
+        "ecr",
+        "observability",
+        "cf"
+      ]
+    },
+    {
+      "kind": "security-group",
+      "label": "VPC 10.42.0.0/16 \u00b7 3 AZ \u00b7 ECR-pair endpoints",
+      "pad": 14,
+      "wraps": [
+        "alb",
+        "nat",
+        "egress_nlb",
+        "front_workers",
+        "front_api",
+        "core",
+        "oauth",
+        "connectors",
+        "datadog_agent",
+        "temporal",
+        "litellm",
+        "tika",
+        "web_session",
+        "egress_proxy",
+        "rds_temporal",
+        "rds_app",
+        "redis_main",
+        "qdrant",
+        "opensearch",
+        "redis_cache"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "c1",
+      "from": "users",
+      "to": "spa",
+      "label": "HTTPS"
+    },
+    {
+      "id": "c2",
+      "from": "spa",
+      "to": "alb",
+      "label": "REST /api",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "c4",
+      "from": "alb",
+      "to": "front_api",
+      "label": ":3000",
+      "variant": "emphasis",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelAt": [
+        252,
+        258
+      ]
+    },
+    {
+      "id": "c5",
+      "from": "alb",
+      "to": "connectors",
+      "label": "webhooks",
+      "labelAt": [
+        680,
+        180
+      ],
+      "fromSide": "right",
+      "toSide": "top",
+      "via": [
+        [
+          1037,
+          192
+        ]
+      ]
+    },
+    {
+      "id": "c6",
+      "from": "front_api",
+      "to": "core",
+      "label": "Cloud Map",
+      "labelAt": [
+        462,
+        324
+      ]
+    },
+    {
+      "id": "c7",
+      "from": "core",
+      "to": "oauth",
+      "label": "lazy",
+      "labelAt": [
+        685,
+        324
+      ]
+    },
+    {
+      "id": "c8",
+      "from": "front_api",
+      "to": "rds_app",
+      "label": "SQL",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelAt": [
+        420,
+        500
+      ]
+    },
+    {
+      "id": "c12",
+      "from": "core",
+      "to": "redis_main",
+      "label": "6379",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelAt": [
+        588,
+        500
+      ]
+    },
+    {
+      "id": "c13",
+      "from": "core",
+      "to": "qdrant",
+      "label": "gRPC mTLS",
+      "route": "straight",
+      "labelAt": [
+        630,
+        458
+      ]
+    },
+    {
+      "id": "c14",
+      "from": "front_workers",
+      "to": "temporal",
+      "label": "workers :7233",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelAt": [
+        150,
+        420
+      ]
+    },
+    {
+      "id": "c15",
+      "from": "temporal",
+      "to": "rds_temporal",
+      "label": "SQL",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelAt": [
+        134,
+        594
+      ]
+    },
+    {
+      "id": "c17",
+      "from": "connectors",
+      "to": "nat",
+      "label": "SaaS APIs",
+      "route": "straight",
+      "labelAt": [
+        1150,
+        280
+      ]
+    },
+    {
+      "id": "c18",
+      "from": "connectors",
+      "to": "tika",
+      "label": "extract",
+      "route": "straight",
+      "labelAt": [
+        898,
+        400
+      ]
+    },
+    {
+      "id": "c19",
+      "from": "e2b",
+      "to": "egress_nlb",
+      "label": "sandbox egress",
+      "route": "straight",
+      "labelAt": [
+        1250,
+        110
+      ]
+    },
+    {
+      "id": "c20",
+      "from": "egress_nlb",
+      "to": "egress_proxy",
+      "label": "TLS term",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelAt": [
+        1500,
+        340
+      ]
+    },
+    {
+      "id": "c21",
+      "from": "egress_proxy",
+      "to": "nat",
+      "label": "fetch",
+      "labelAt": [
+        1350,
+        282
+      ],
+      "fromSide": "left",
+      "toSide": "bottom",
+      "via": [
+        [
+          1380,
+          512
+        ],
+        [
+          1380,
+          300
+        ],
+        [
+          1255,
+          300
+        ]
+      ]
+    },
+    {
+      "id": "c22",
+      "from": "github",
+      "to": "ecr",
+      "label": "OIDC build+push",
+      "variant": "dashed",
+      "fromSide": "right",
+      "via": [
+        [
+          1580,
+          68
+        ],
+        [
+          1580,
+          820
+        ],
+        [
+          1037,
+          820
+        ]
+      ],
+      "labelAt": [
+        1280,
+        810
+      ]
+    },
+    {
+      "id": "c23",
+      "from": "audit",
+      "to": "s3_ops",
+      "label": "365d"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Cost levers already landed (Oct 2026)",
+      "items": [
+        "RDS \u00d72 \u2192 single-AZ + 7d PITR (~\u2212$115/mo); re-hydrate before first paying client",
+        "NAT 3\u21921 (~\u2212$73/mo): all private subnets route to nat[0], cross-AZ ~$0.01/GB",
+        "Redis single-node groups; ECR BASIC scan + keep-8 lifecycle; S3 Intelligent-Tiering 30d",
+        "VPC endpoints pruned to the ECR pair (~\u2212$88/mo); OpenSearch vis \u2192 Postgres (#274)"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Open levers & watch items",
+      "items": [
+        "tika 4 GB\u21922 GB still gated on the OCR load test (#275)",
+        "datadog-agent runs; Datadog plan verification pending (#311)",
+        "Image slimming batches with future rolls (#309p2); run-rate ~$1,080/mo vs $855 target (#277)",
+        "ECR latest-tag digest pinning can outlive lifecycle pruning (#249 tripwire open)"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Runtime & deploy contracts",
+      "items": [
+        "Internal calls ride Cloud Map prossima.internal \u2014 front-api \u2192 core \u00b7 oauth \u00b7 connectors \u00b7 tika \u00b7 web-session",
+        "LiteLLM fronts Bedrock (Claude/GLM) via its task IAM role; RDS app (5 DBs) is written by front-api, front-workers, core, oauth, connectors",
+        "GitHub OIDC \u2192 ECR \u2192 task-def re-register \u2192 deploy_gate roll; secrets populated out-of-band (7 JSON families)",
+        "prevent_destroy / deletion protection on RDS, Redis, ALB, Qdrant EBS; Qdrant snapshotted daily via AWS Backup 30d"
+      ]
+    }
+  ]
+}
