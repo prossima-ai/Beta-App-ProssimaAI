@@ -1,0 +1,51 @@
+name: Slack manifest check
+
+on:
+  # Tripwire: the Slack app manifest must map 1:1 to the Slack API methods
+  # the CI actually calls. check_slack_manifest.py SCANS the workflows and
+  # actions (not a hardcoded list), so any of these paths changing can
+  # invalidate the manifest — re-check on every touch. Cheap by design and
+  # deliberately GitHub-hosted: it must run even while the self-hosted box
+  # is offline (the #328 offline-tripwire principle).
+  pull_request:
+    paths:
+      - scripts/check_slack_manifest.py
+      - .github/configs/slack/**
+      - .github/actions/slack-notify/**
+      - .github/actions/slack-check-deployment-blocked/**
+      - .github/workflows/deploy*
+      - .github/workflows/build-canary-image.yml
+      - .github/workflows/revert.yml
+      - .github/workflows/test-slack-manifest.yml
+  push:
+    branches: [main]
+    paths:
+      - scripts/check_slack_manifest.py
+      - .github/configs/slack/**
+      - .github/actions/slack-notify/**
+      - .github/actions/slack-check-deployment-blocked/**
+      - .github/workflows/deploy*
+      - .github/workflows/build-canary-image.yml
+      - .github/workflows/revert.yml
+      - .github/workflows/test-slack-manifest.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    # Circuit breaker: GHA's default job timeout is 360 min — this is a
+    # ~5 s script plus a pip install; 5 min is ample hang protection.
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Install PyYAML
+        run: python3 -m pip install --user pyyaml
+      - name: Validate Slack app manifest against CI usage
+        run: python3 scripts/check_slack_manifest.py

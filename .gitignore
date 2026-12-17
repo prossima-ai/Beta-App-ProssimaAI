@@ -77,6 +77,7 @@ Production Grade/GLM5.2-*-Prompt.md
 .env.aws-prod-github.local
 .env.aws-prod-github-actions.local
 .env.aws-prod-gdrive.local
+.env.slack.local
 # Env/lockfile BACKUPS must never ride a commit — four env backups with
 # live credentials were pushed (and removed) on the rebrand branch (#330).
 .env*.bak*

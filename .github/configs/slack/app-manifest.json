@@ -1,0 +1,24 @@
+{
+  "_metadata": { "major_version": 2, "minor_version": 1 },
+  "display_information": {
+    "name": "Uday Deploy Bot",
+    "description": "Deployment notifications for the Uday CI pipelines",
+    "background_color": "#0A66C2"
+  },
+  "features": {
+    "bot_user": {
+      "display_name": "uday-deploy",
+      "always_online": false
+    }
+  },
+  "oauth_config": {
+    "scopes": {
+      "bot": ["chat:write", "users:read.email", "channels:read", "groups:read"]
+    }
+  },
+  "settings": {
+    "org_deploy_enabled": false,
+    "socket_mode_enabled": false,
+    "token_rotation_enabled": false
+  }
+}

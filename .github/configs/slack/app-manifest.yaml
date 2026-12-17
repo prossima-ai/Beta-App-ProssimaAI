@@ -1,0 +1,47 @@
+# Slack app manifest for the deploy-notification bot.
+#
+# Create the app at https://api.slack.com/apps -> Create New App -> From an app
+# manifest -> select your workspace -> paste this file's contents (YAML tab).
+# Full operator runbook: .github/configs/slack/README.md
+#
+# Schema notes (docs.slack.dev/reference/app-manifest):
+# - display_information.name: required, max 35 chars
+# - features.bot_user.display_name: max 80 chars, [a-z0-9._-] only
+# - bot token scopes live under oauth_config.scopes.bot
+# - token_rotation_enabled MUST stay false: the bot token is stored as the
+#   SLACK_BOT_TOKEN GitHub secret; rotation would silently break every
+#   deploy workflow (deploy.yml, deploy-spa*.yaml, build-canary-image.yml,
+#   revert.yml).
+_metadata:
+  major_version: 2
+  minor_version: 1
+
+display_information:
+  name: Uday Deploy Bot
+  description: Deployment notifications for the Uday CI pipelines
+  background_color: "#0A66C2"
+
+features:
+  bot_user:
+    display_name: uday-deploy
+    always_online: false
+
+oauth_config:
+  scopes:
+    bot:
+      # chat.postMessage (.github/actions/slack-notify)
+      - chat:write
+      # users.lookupByEmail — resolves the commit author to a @mention
+      # (.github/actions/slack-notify, "Lookup by email"; needs the Slack
+      # account email to match the .authors entry)
+      - users:read.email
+      # conversations.info — the deploy-block gate reads the channel topic
+      # (.github/actions/slack-check-deployment-blocked). channels:read
+      # covers public channels, groups:read private ones.
+      - channels:read
+      - groups:read
+
+settings:
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+  token_rotation_enabled: false

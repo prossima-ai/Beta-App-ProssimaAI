@@ -2447,6 +2447,48 @@ jq is NOT on this host (the --output text read trick, already recorded).
 **Next:** operator completes one OTP login in chat → closing evidence on
 #206/#207; #209 runbook + log audit tail.
 
+## SPA NOTIFY GATE ROOT-CAUSED + SLACK DEPLOY-APP CONFIG SHIPPED (added 2026-09-15)
+
+**The 2026-09-15 "Deploy SPA to Cloudflare Workers" failures were a TWO-layer
+onion, and 700b181 (.authors registration) peeled only layer 1.** Run 12:25Z
+died at notify-start's "Get author info" (`AvanishProssima not found in
+.authors`); run 12:33Z got PAST that and died at "Lookup by email" with
+`Missing input! A token must be provided` — the REAL root cause: **this repo
+has NO `SLACK_BOT_TOKEN` and NO `SLACK_CHANNEL_ID` secret** (gh secret list =
+6 secrets, none Slack). deploy-spa.yaml/deploy.yml/build-canary/revert pipe
+`secrets.SLACK_BOT_TOKEN` into slack-notify; an undefined secret = empty
+string = the Slack action's Config.validate throws BEFORE any API call. The
+Sep 6/8 runs "worked" only because they were dispatched with `skip_slack:
+true` — that input's own description says "(no Slack secrets configured)".
+The `deploy` job is skipped whenever notify-start fails (`needs` +
+`if: !failure()`), so nothing deploys until this is fixed.
+
+**Shipped (branch ws-4/slack-deploy-app):** `.github/configs/slack/` —
+app-manifest.yaml + .json (Uday Deploy Bot; scopes chat:write,
+users:read.email, channels:read+groups:read — mapped 1:1 to the three Web
+API methods the workflows call: chat.postMessage, users.lookupByEmail,
+conversations.info) + README runbook; `scripts/check_slack_manifest.py`
+(validates both manifests against the Slack schema constraints + scope
+inventory, YAML↔JSON sync); `scripts/setup_slack_deploy_app.sh` (interactive
+wizard: one-click `api.slack.com/apps?new_app=1&manifest_json=…` URL,
+install → token → channel → /invite → curl verification (token via curl
+--config process-substitution, NEVER argv) → gh secret set ×2 → optional
+confirm-gated workflow dispatch); `.env.slack.local` gitignored (wizard
+cache, chmod 600). Manifest schema verified against
+docs.slack.dev/reference/app-manifest: bot scopes live in
+`oauth_config.scopes.bot` (NOT features.bot_scopes), name ≤35 chars,
+bot display_name [a-z0-9._-], and **token_rotation_enabled MUST stay
+false** — the xoxb token IS the GitHub secret; rotation would break every
+deploy workflow silently.
+
+**Operator owes (browser-only, ~10 min):** run
+`scripts/setup_slack_deploy_app.sh` — creates the app from the manifest,
+installs it, sets both secrets, and dispatches the verification run. For
+@mentions: the Slack account email must match the .authors entry
+(avanish.upadhyay@prossimatech.com); mismatches fall back to the plain
+GitHub handle (errors: false — non-fatal). No browser backend exists in
+this session (checked), so the app creation itself could not be automated.
+
 ## WEB-SESSION "CAPTCHA ALWAYS WRONG" FIXED — IREPS answers via JS alert(); PR #224 dialog capture + classification, rolled live (added 2026-09-15, final)
 
 **The user's bug: the agent ALWAYS said "captcha is wrong" — even on the
