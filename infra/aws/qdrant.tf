@@ -76,13 +76,10 @@
 # (comments at the ingress rules).
 # ---------------------------------------------------------------------------
 
-# STANDARD AL2023 kernel-default AMI, arm64 build (t4g instances). The
-# al2023-ami-kernel-default-arm64 SSM parameter is maintained by AWS and
-# rolls with security updates; user_data is idempotent so an AMI bump is a
-# normal instance replacement (data volumes re-attach, IPs are pinned).
-data "aws_ssm_parameter" "al2023_arm64" {
-  name = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64"
-}
+# The AL2023 arm64 AMI is now PINNED as a literal on qdrant_primary (see the
+# resource comment): a live SSM lookup here made every plan want to REPLACE
+# the instance whenever AWS shipped a new AL2023 AMI. Roll AMIs deliberately
+# by bumping the pinned literal.
 
 locals {
   # Stable private IPs for the nodes (see header: Raft peer URIs must survive
@@ -377,7 +374,14 @@ resource "aws_ebs_volume" "qdrant_storage" {
 # --uri https://<own ip>:6335 (the advertised gossip address over p2p TLS,
 # mirroring the compose primary's --uri http://qdrant_primary:6335 shape).
 resource "aws_instance" "qdrant_primary" {
-  ami                         = data.aws_ssm_parameter.al2023_arm64.value
+  # AMI PINNED 2026-12-17 (cost-400 phase 3) to the AMI the live instance
+  # runs. It was a live SSM lookup before, which made every plan want to
+  # REPLACE the instance whenever AL2023 shipped a new AMI — the standing
+  # "qdrant plan noise" (and a data-volume hazard for targeted applies).
+  # Roll the AMI deliberately by bumping this literal (stop → boot new →
+  # remount the same data volume by NVMe serial; the bootstrap refuses to
+  # start without it).
+  ami                         = "ami-0a738b78948e7599e"
   instance_type               = var.qdrant_instance_type
   availability_zone           = local.az_names[0]
   subnet_id                   = aws_subnet.private[0].id

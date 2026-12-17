@@ -73,6 +73,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.set.outputs.matrix }}
+      archs: ${{ steps.set.outputs.archs }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -85,7 +86,26 @@ jobs:
           BEFORE: ${{ github.event.before }}
           AFTER: ${{ github.event.after }}
           COMPONENT: ${{ inputs.component }}
+          # cost-400 phase 3b kill-switch (matrix context is NOT available in
+          # a job-level `if`, so the arch list is computed HERE and fed to
+          # the build job's matrix): `gh variable set BUILD_ARM64 --body off`
+          # drops every arm64 leg; unset/'on' keeps both arches.
+          # POST-FLIP WARNING: once any service's task def references
+          # :latest-arm64 (the phase 3b apply waves), `off` FREEZES that
+          # service's deploys — this leg is what rolls :latest-arm64, and the
+          # amd64 leg keeps rolling :latest, which nothing pulls anymore.
+          # `off` is a brake for the PRE-flip window (arm-runner outage).
+          # After the flip, recover an arm-runner outage by flipping the
+          # affected services back to `:latest` + X86_64 first (the
+          # per-service rollback in ecs_app.tf's D2-2 header), not by
+          # leaving this off.
+          BUILD_ARM64: ${{ vars.BUILD_ARM64 }}
         run: |
+          if [ "${BUILD_ARM64:-on}" = "off" ]; then
+            echo "archs=[\"amd64\"]" >> "$GITHUB_OUTPUT"
+          else
+            echo "archs=[\"amd64\",\"arm64\"]" >> "$GITHUB_OUTPUT"
+          fi
           RESOLVER="infra/aws/scripts/resolve_build_components.sh"
           ZERO_SHA="0000000000000000000000000000000000000000"
           FALLBACK=0
@@ -130,24 +150,37 @@ jobs:
 
   build-and-push:
     needs: resolve-components
-    # Empty matrix ([] on a docs/infra-only push) must SKIP this job and let
-    # the run go green — but GitHub evaluates a zero-element matrix as a run
-    # FAILURE, not a skip. Guard here so the matrix is never expanded empty
-    # (hit live on the first docs-only push post-#234: run failed at 15s
-    # with zero jobs). The resolver's [] is always exactly this string.
+    # arm64 leg (cost-400 phase 3b): each component builds BOTH arches into
+    # SEPARATE tags (:latest stays x86, :latest-arm64 arm64) so services
+    # migrate per-service (task-def image tag + runtime_platform together)
+    # and roll back the same way. The arch list comes from resolve-components
+    # (matrix context is not available in a job-level `if`, so the
+    # BUILD_ARM64='off' kill-switch is evaluated THERE).
+    # The matrix!=[] half of the guard: a zero-element matrix is evaluated
+    # as a run FAILURE by GitHub, not a skip (hit live on the first
+    # docs-only push post-#234: run failed at 15s with zero jobs) — the
+    # resolver's [] is always exactly this string.
     if: needs.resolve-components.outputs.matrix != '[]'
-    # One build per component at a time — pushing the same tag concurrently to
-    # ECR corrupts the image manifest. Isolation is per matrix job (not
-    # workflow-level) so a dispatched core build can't race a main-push core
-    # matrix job; each component key is independent. cancel-in-progress=false
-    # so a running build finishes rather than leaving a half-pushed layer.
+    # One build per (component, arch) at a time — pushing the same tag
+    # concurrently to ECR corrupts the image manifest. amd64 and arm64 push
+    # DIFFERENT tags (latest vs latest-arm64), so the arch legs never race
+    # each other; isolation is per matrix job (not workflow-level) so a
+    # dispatched core build can't race a main-push core matrix job.
+    # cancel-in-progress=false so a running build finishes rather than
+    # leaving a half-pushed layer.
     concurrency:
-      group: build-aws-${{ matrix.component }}
+      group: build-aws-${{ matrix.component }}-${{ matrix.arch }}
       cancel-in-progress: false
-    runs-on: ubuntu-latest
+    # arm64 builds NATIVELY on GitHub's hosted arm runner: a QEMU cross-build
+    # of core/oauth's cargo release takes hours under emulation (observed
+    # class: 5-10x compile slowdown), which would stall the deploy flow.
+    # Node/rust/python bases in dockerfiles/ are all multi-arch; the two
+    # upstream digests (litellm, tika) were verified multi-arch 2026-12-17.
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     strategy:
       matrix:
         component: ${{ fromJson(needs.resolve-components.outputs.matrix) }}
+        arch: ${{ fromJson(needs.resolve-components.outputs.archs) }}
       fail-fast: false # one image failing must not abort the others
     # Job-level secrets shared across both build steps (and any future step).
     # Hoisted so the depot creds don't need repeating per step and the
@@ -195,12 +228,24 @@ jobs:
         env:
           REGISTRY: ${{ steps.ecr-login.outputs.registry }}
           COMPONENT: ${{ matrix.component }}
+          ARCH: ${{ matrix.arch }}
         run: |
           # Short + long SHAs for image tagging (parity with GCP path).
+          # arm64 legs push SEPARATE tags with an -arm64 suffix (see the job
+          # header): :latest stays the x86 image the fleet rolls today until
+          # each service's task-def flip.
           SHORT_SHA="${GITHUB_SHA::7}"
+          TAGSUFFIX=""
+          PLATFORM="linux/amd64"
+          if [ "$ARCH" = "arm64" ]; then
+            TAGSUFFIX="-arm64"
+            PLATFORM="linux/arm64"
+          fi
           {
             echo "short_sha=${SHORT_SHA}"
             echo "long_sha=${GITHUB_SHA}"
+            echo "tagsuffix=${TAGSUFFIX}"
+            echo "platform=${PLATFORM}"
             echo "image=${REGISTRY}/${ECR_NAMESPACE}/${COMPONENT}"
           } >> "$GITHUB_OUTPUT"
 
@@ -292,15 +337,16 @@ jobs:
           fi
 
           # GHA layer cache (#232): warm builds across runs. One scope per
-          # component; the two front targets SHARE a scope (same Dockerfile,
-          # same base stages — the second job inherits the first's deps
-          # layers). mode=max exports intermediate (dependency/vendor) stages,
-          # not just the final image — that is where the reusable minutes
-          # live. Storage is free (the Actions cache bills no minutes; 10GB
+          # (component, arch) — layers are NOT shareable across arches; the
+          # two front targets SHARE a scope per arch (same Dockerfile, same
+          # base stages — the second job inherits the first's deps layers).
+          # mode=max exports intermediate (dependency/vendor) stages, not
+          # just the final image — that is where the reusable minutes live.
+          # Storage is free (the Actions cache bills no minutes; 10GB
           # repo-wide LRU — cold streaks may evict, partial hits still win).
-          CACHE_SCOPE="build-aws-${{ matrix.component }}"
+          CACHE_SCOPE="build-aws-${{ matrix.component }}${{ matrix.arch == 'arm64' && '-arm' || '' }}"
           if [ "${{ matrix.component }}" = "front-api" ] || [ "${{ matrix.component }}" = "front-workers" ]; then
-            CACHE_SCOPE="build-aws-front"
+            CACHE_SCOPE="build-aws-front${{ matrix.arch == 'arm64' && '-arm' || '' }}"
           fi
           CACHE_ARGS=(
             --cache-from "type=gha,scope=${CACHE_SCOPE}"
@@ -327,13 +373,13 @@ jobs:
           fi
 
           "${ENGINE_ARGS[@]}" \
-            --platform linux/amd64 \
+            --platform ${{ steps.meta.outputs.platform }} \
             --provenance=false \
             "${CACHE_ARGS[@]}" \
             --target "$TARGET" \
             -f ./dockerfiles/front.Dockerfile \
-            -t ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.short_sha }} \
-            -t ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.long_sha }} \
+            -t ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.short_sha }}${{ steps.meta.outputs.tagsuffix }} \
+            -t ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.long_sha }}${{ steps.meta.outputs.tagsuffix }} \
             --build-arg COMMIT_HASH=${{ steps.meta.outputs.short_sha }} \
             --build-arg COMMIT_HASH_LONG=${{ steps.meta.outputs.long_sha }} \
             --build-arg DD_GIT_REPOSITORY_URL=https://github.com/${{ github.repository }} \
@@ -379,11 +425,12 @@ jobs:
           fi
 
           # GHA layer cache (#232) — same contract as the front dual-target
-          # step above (same CACHE_SCOPE shape): per-component scope, mode=max,
-          # gha storage (free, 10GB repo-wide LRU). For the single-target
+          # step above (same CACHE_SCOPE shape): per-(component, arch) scope,
+          # mode=max, gha storage (free, 10GB repo-wide LRU; arches never
+          # share — layers are arch-specific). For the single-target
           # components the high-value stages are core/oauth's cargo deps and
           # the Node workspaces' node_modules stages.
-          CACHE_SCOPE="build-aws-${{ matrix.component }}"
+          CACHE_SCOPE="build-aws-${{ matrix.component }}${{ matrix.arch == 'arm64' && '-arm' || '' }}"
           CACHE_ARGS=(
             --cache-from "type=gha,scope=${CACHE_SCOPE}"
             --cache-to "type=gha,mode=max,scope=${CACHE_SCOPE}"
@@ -406,12 +453,12 @@ jobs:
           fi
 
           "${ENGINE_ARGS[@]}" \
-            --platform linux/amd64 \
+            --platform ${{ steps.meta.outputs.platform }} \
             --provenance=false \
             "${CACHE_ARGS[@]}" \
             -f "./dockerfiles/${DOCKERFILE}" \
-            -t ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.short_sha }} \
-            -t ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.long_sha }} \
+            -t ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.short_sha }}${{ steps.meta.outputs.tagsuffix }} \
+            -t ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.long_sha }}${{ steps.meta.outputs.tagsuffix }} \
             --build-arg COMMIT_HASH=${{ steps.meta.outputs.short_sha }} \
             --build-arg COMMIT_HASH_LONG=${{ steps.meta.outputs.long_sha }} \
             --build-arg DD_GIT_REPOSITORY_URL=https://github.com/${{ github.repository }} \
@@ -425,41 +472,46 @@ jobs:
         env:
           IMAGE: ${{ steps.meta.outputs.image }}
           SHORT_SHA: ${{ steps.meta.outputs.short_sha }}
+          TAGSUFFIX: ${{ steps.meta.outputs.tagsuffix }}
         run: |
-          # Roll `latest` forward to the just-pushed commit-sha tag. B3's ECR
-          # repos use IMMUTABLE_WITH_EXCLUSION with `latest` excluded, so
-          # put-image moves `latest` directly — no batch-delete-image needed
-          # (and the gha_build role grants no BatchDeleteImage by design).
+          # Roll the rolling tag forward to the just-pushed commit-sha tag.
+          # amd64 rolls `latest` (what every service's task def references
+          # until its cost-400 phase 3b flip); arm64 rolls `latest-arm64`
+          # (what flipped services reference). B3's ECR repos use
+          # IMMUTABLE_WITH_EXCLUSION with `latest` excluded, so put-image
+          # moves the tag directly — no batch-delete-image needed (and the
+          # gha_build role grants no BatchDeleteImage by design).
+          ROLL_TAG="latest${TAGSUFFIX}"
           IMAGE_MANIFEST="$(aws ecr batch-get-image \
             --repository-name "${ECR_NAMESPACE}/${{ matrix.component }}" \
-            --image-ids imageTag="${SHORT_SHA}" \
+            --image-ids imageTag="${SHORT_SHA}${TAGSUFFIX}" \
             --query 'images[0].imageManifest' \
             --output text)"
 
           if [[ -z "$IMAGE_MANIFEST" || "$IMAGE_MANIFEST" == "None" ]]; then
-            echo "::error::No image manifest found for ${SHORT_SHA}"
+            echo "::error::No image manifest found for ${SHORT_SHA}${TAGSUFFIX}"
             exit 1
           fi
 
           # Idempotent roll: when the built image is bit-identical to the
-          # current `latest` (same digest), ECR PutImage rejects the re-tag
-          # with ImageAlreadyExistsException. That is the desired end state —
-          # `latest` already points at this digest — so tolerate exactly that
-          # error and fail on anything else. Hit live on litellm (thin build,
-          # ignores COMMIT_HASH by design) whenever a main push changes none
-          # of its inputs (2026-08-20, twice).
+          # current rolling tag (same digest), ECR PutImage rejects the
+          # re-tag with ImageAlreadyExistsException. That is the desired
+          # end state — the tag already points at this digest — so tolerate
+          # exactly that error and fail on anything else. Hit live on
+          # litellm (thin build, ignores COMMIT_HASH by design) whenever a
+          # main push changes none of its inputs (2026-08-20, twice).
           if ! aws ecr put-image \
               --repository-name "${ECR_NAMESPACE}/${{ matrix.component }}" \
-              --image-tag latest \
+              --image-tag "$ROLL_TAG" \
               --image-manifest "$IMAGE_MANIFEST" 2> /tmp/put-image.err; then
             if grep -q "ImageAlreadyExistsException" /tmp/put-image.err; then
-              echo "${IMAGE}:latest already points at ${SHORT_SHA}'s digest (identical image) — nothing to roll"
+              echo "${IMAGE}:${ROLL_TAG} already points at ${SHORT_SHA}${TAGSUFFIX}'s digest (identical image) — nothing to roll"
             else
               cat /tmp/put-image.err >&2
               exit 1
             fi
           fi
-          echo "Tagged ${IMAGE}:latest → ${SHORT_SHA}"
+          echo "Tagged ${IMAGE}:${ROLL_TAG} → ${SHORT_SHA}${TAGSUFFIX}"
 
       # ---- Deploy verification (litellm; TICKET-B4) ------------------------
       # The first component to get an in-workflow post-push verification: the
@@ -467,9 +519,10 @@ jobs:
       # the manifest landed and is addressable for D5's task def). Extend to
       # the other components when they gain the same need — kept litellm-only
       # for now to match the ticket's scope and avoid asserting untested steps
-      # for builds that have never run (GHA billing gate).
+      # for builds that have never run (GHA billing gate). amd64 leg only
+      # (the arm64 leg's equivalent rides the latest-arm64 roll above).
       - name: Verify image in ECR (litellm)
-        if: matrix.component == 'litellm'
+        if: matrix.component == 'litellm' && matrix.arch == 'amd64'
         env:
           SHORT_SHA: ${{ steps.meta.outputs.short_sha }}
         run: |

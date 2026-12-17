@@ -46,14 +46,24 @@ resource "aws_ecr_repository" "main" {
   for_each = toset(local.ecr_repositories)
 
   name = each.value
-  # All tags immutable except the rolling `latest` (re-pushed each main build).
-  # Requires AWS provider v6 (IMMUTABLE_WITH_EXCLUSION, added Jul 2025).
+  # All tags immutable except the rolling `latest*` family (re-pushed each
+  # main build): `latest` (amd64, kept as the per-service rollback target
+  # after the cost-400 phase 3b ARM64 flip) and `latest-arm64`. Requires AWS
+  # provider v6 (IMMUTABLE_WITH_EXCLUSION, added Jul 2025).
   image_tag_mutability = "IMMUTABLE_WITH_EXCLUSION"
   force_delete         = false # never silently drop prod images; operator deletes explicitly.
 
-  # Only the `latest` tag is overwritable; every SHA/semver tag is tamper-proof.
+  # Only the `latest*` rolling tags are overwritable; every SHA/semver tag is
+  # tamper-proof. The wildcard matters: with an exact `latest` filter,
+  # `latest-arm64` would be immutable and build-aws.yml's arm64 roll would
+  # fail with ImageTagAlreadyExistsException on the second main push (its
+  # tolerance grep only covers ImageAlreadyExistsException, the
+  # identical-image re-tag) — freezing every flipped service at the merge
+  # digest. Nothing else in the tag vocabulary starts with `latest` (SHAs
+  # are hex, semvers are v-prefixed), so `latest*` opens exactly the two
+  # rolling tags and no tamper-proof surface.
   image_tag_mutability_exclusion_filter {
-    filter      = "latest"
+    filter      = "latest*"
     filter_type = "WILDCARD"
   }
 

@@ -9,8 +9,21 @@
 #        image, and it needs TLS cert/key file mounts. E6 owns its AWS
 #        deployment (canonical tickets doc; code verified 2026-08-21). LiteLLM
 #        stays D5. Nothing in D2 carries GCP credentials.
-#   D2-2 X86_64 runtime platform: build-aws.yml builds every ECR image as
-#        linux/amd64 ONLY (unlike C5's arm64 Docker Hub temporal image).
+#   D2-2 runtime platform: build-aws.yml builds every ECR image for BOTH
+#        arches into separate tags since 2026-12-17 (cost-400 phase 3b):
+#        `latest` = linux/amd64, `latest-arm64` = linux/arm64 (native arm
+#        runner; QEMU cross-builds of cargo were hours). Task defs reference
+#        latest-arm64 + ARM64 — temporal led the way (C5's arm64 Docker Hub
+#        image); 20% cheaper Fargate Graviton pricing. Rollback per service
+#        = flip its tag back to `latest` + X86_64 and re-apply.
+#        APPLY GATE (pr-review gap 3): do NOT apply the ARM64 flip until the
+#        post-merge multi-arch build has landed `:latest-arm64` in EVERY
+#        uday/* repo — verify first:
+#          aws ecr describe-images --repository-name uday/<svc> \
+#            --image-ids imageTag=latest-arm64
+#        An apply before that CannotPullContainerError's every flipped
+#        service at once. The amd64 `latest` tags keep rolling as the
+#        per-service rollback target.
 #   D2-3 Secrets = Secrets Manager JSON shells populated OUT-OF-BAND by the
 #        operator (scripts/populate_d2_secrets.sh). Terraform creates the
 #        EMPTY secrets only - no aws_secretsmanager_secret_version - so zero
@@ -952,9 +965,11 @@ locals {
   }
 }
 
-# (7) Task definitions - core, oauth, connectors. X86_64 (D2-2). Images ride
-# the mutable `latest` tag (repos are IMMUTABLE_WITH_EXCLUSION so `latest` is
-# the one movable tag, rolled on every main push since #85); a deploy after a
+# (7) Task definitions - core, oauth, connectors. ARM64 since 2026-12-17
+# (cost-400 phase 3b; was X86_64/D2-2). Images ride the mutable
+# `latest-arm64` tag (repos are IMMUTABLE_WITH_EXCLUSION so the rolling tags
+# `latest` (x86, kept as the per-service rollback target) and `latest-arm64`
+# are the movable ones, rolled on every main push since #85); a deploy after a
 # merge = force-new-deployment. F2 owns digest pinning + CodeDeploy.
 #
 # Secret binding contract: each `secrets` entry references a key that the
@@ -1007,13 +1022,13 @@ resource "aws_ecs_task_definition" "core" {
 
   runtime_platform {
     operating_system_family = "LINUX"
-    cpu_architecture        = "X86_64"
+    cpu_architecture        = "ARM64"
   }
 
   container_definitions = jsonencode([
     {
       name      = "core"
-      image     = "${local.ecr_registry}/uday/core:latest"
+      image     = "${local.ecr_registry}/uday/core:latest-arm64"
       essential = true
 
       portMappings = [
@@ -1125,13 +1140,13 @@ resource "aws_ecs_task_definition" "oauth" {
 
   runtime_platform {
     operating_system_family = "LINUX"
-    cpu_architecture        = "X86_64"
+    cpu_architecture        = "ARM64"
   }
 
   container_definitions = jsonencode([
     {
       name      = "oauth"
-      image     = "${local.ecr_registry}/uday/oauth:latest"
+      image     = "${local.ecr_registry}/uday/oauth:latest-arm64"
       essential = true
 
       portMappings = [
@@ -1293,13 +1308,13 @@ resource "aws_ecs_task_definition" "connectors" {
 
   runtime_platform {
     operating_system_family = "LINUX"
-    cpu_architecture        = "X86_64"
+    cpu_architecture        = "ARM64"
   }
 
   container_definitions = jsonencode([
     {
       name      = "connectors"
-      image     = "${local.ecr_registry}/uday/connectors:latest"
+      image     = "${local.ecr_registry}/uday/connectors:latest-arm64"
       essential = true
 
       portMappings = [
@@ -1521,23 +1536,24 @@ resource "aws_ecs_task_definition" "connectors_workers" {
   requires_compatibilities = ["FARGATE"]
   network_mode             = "awsvpc"
   # CPU halved 2026-12-01 (cost-400; 30-day peak 10.0% of 1 vCPU) via a plain
-  # targeted apply. Memory kept at 2 GB (0.99 GB peak): 1.5 GB is not a
-  # valid Fargate size at 0.5 vCPU (1/2/3/4 GB only), and the only smaller
-  # valid size, 1 GB, would sit at the measured peak.
-  cpu                = 512
+  # targeted apply, then halved again 2026-12-17 (cost-400 phase 3; 14-day
+  # daily max steady at 15-17% of 0.5 vCPU, single 100% burst day = the
+  # temporal-DB migration itself). Memory kept at 2 GB (0.99 GB peak): 1.5 GB
+  # is not a valid Fargate size, and 1 GB would sit at the measured peak.
+  cpu                = 256
   memory             = 2048
   execution_role_arn = aws_iam_role.d2_execution["connectors"].arn
   task_role_arn      = aws_iam_role.d2_connectors_task.arn
 
   runtime_platform {
     operating_system_family = "LINUX"
-    cpu_architecture        = "X86_64"
+    cpu_architecture        = "ARM64"
   }
 
   container_definitions = jsonencode([
     {
       name      = "connectors-workers"
-      image     = "${local.ecr_registry}/uday/connectors:latest"
+      image     = "${local.ecr_registry}/uday/connectors:latest-arm64"
       essential = true
 
       # Worker entry, not the API server (the image's default CMD). The npm
@@ -1589,7 +1605,15 @@ resource "aws_ecs_service" "connectors_workers" {
   task_definition = aws_ecs_task_definition.connectors_workers.arn
   desired_count   = 1
 
-  launch_type = "FARGATE"
+  # FARGATE_SPOT since 2026-12-17 (cost-400 phase 3b, operator-approved):
+  # ~70%-capacity pricing for background workers. ECS replaces a reclaimed
+  # task in ~1 min; in-flight sync activities drain (stop_timeout 120) and
+  # retry via Temporal. front-api/front-workers stay on-demand (interactive).
+  capacity_provider_strategy {
+    capacity_provider = "FARGATE_SPOT"
+    weight            = 1
+    base              = 0
+  }
 
   network_configuration {
     subnets          = aws_subnet.private[*].id
@@ -1618,26 +1642,27 @@ resource "aws_ecs_task_definition" "tika" {
   family                   = "${local.name_prefix}-tika"
   requires_compatibilities = ["FARGATE"]
   network_mode             = "awsvpc"
-  # The FULL flavor runs tesseract for OCR; large PDFs spike heap. 4096 is
-  # kept for exactly that reason (the spike is real but was not exercised in
-  # the 30-day window that right-sized the rest of the fleet: 7.3% of 1 vCPU,
-  # 0.28 GB peak). Only CPU was halved on 2026-12-01 (cost-400); memory
-  # stays until an OCR load test on a large PDF says otherwise.
+  # The FULL flavor runs tesseract for OCR; large PDFs spike heap. Memory
+  # 4096 -> 2048 on 2026-12-17 (cost-400 phase 3b, operator-approved): the
+  # 30-day measured peak was 0.28 GB and the 14-day peak 0.51 GB (12.8% of
+  # 4 GB) — even a 2x spike fits in 2 GB with headroom; the Dec 4-7 100%-CPU
+  # burst days argue against halving CPU, not memory. CPU stays 0.5 vCPU
+  # (halved 2026-12-01, cost-400). Revisit CPU only with hourly burst data.
   cpu                = 512
-  memory             = 4096
+  memory             = 2048
   execution_role_arn = aws_iam_role.d2_execution["tika"].arn
   # No task role: tika touches no AWS APIs.
   task_role_arn = null
 
   runtime_platform {
     operating_system_family = "LINUX"
-    cpu_architecture        = "X86_64"
+    cpu_architecture        = "ARM64"
   }
 
   container_definitions = jsonencode([
     {
       name      = "tika"
-      image     = "${local.ecr_registry}/uday/tika:latest"
+      image     = "${local.ecr_registry}/uday/tika:latest-arm64"
       essential = true
 
       portMappings = [
@@ -1682,7 +1707,14 @@ resource "aws_ecs_service" "tika" {
   task_definition = aws_ecs_task_definition.tika.arn
   desired_count   = 1
 
-  launch_type = "FARGATE"
+  # FARGATE_SPOT since 2026-12-17 (cost-400 phase 3b): document extraction
+  # is background work with caller-side retries; a spot reclaim costs one
+  # retried parse. See connectors_workers for the general rationale.
+  capacity_provider_strategy {
+    capacity_provider = "FARGATE_SPOT"
+    weight            = 1
+    base              = 0
+  }
 
   network_configuration {
     subnets          = aws_subnet.private[*].id
@@ -1728,13 +1760,13 @@ resource "aws_ecs_task_definition" "litellm" {
 
   runtime_platform {
     operating_system_family = "LINUX"
-    cpu_architecture        = "X86_64"
+    cpu_architecture        = "ARM64"
   }
 
   container_definitions = jsonencode([
     {
       name      = "litellm"
-      image     = "${local.ecr_registry}/uday/litellm:latest"
+      image     = "${local.ecr_registry}/uday/litellm:latest-arm64"
       essential = true
 
       portMappings = [
@@ -1827,13 +1859,13 @@ resource "aws_ecs_task_definition" "web_session" {
 
   runtime_platform {
     operating_system_family = "LINUX"
-    cpu_architecture        = "X86_64"
+    cpu_architecture        = "ARM64"
   }
 
   container_definitions = jsonencode([
     {
       name      = "web-session"
-      image     = "${local.ecr_registry}/uday/web-session:latest"
+      image     = "${local.ecr_registry}/uday/web-session:latest-arm64"
       essential = true
 
       portMappings = [
@@ -1890,7 +1922,14 @@ resource "aws_ecs_service" "web_session" {
   task_definition = aws_ecs_task_definition.web_session.arn
   desired_count   = 1
 
-  launch_type = "FARGATE"
+  # FARGATE_SPOT since 2026-12-17 (cost-400 phase 3b): portal sessions are
+  # occasional (IREPS tender flows); a reclaim mid-session surfaces to the
+  # user as a re-login, not data loss. See connectors_workers rationale.
+  capacity_provider_strategy {
+    capacity_provider = "FARGATE_SPOT"
+    weight            = 1
+    base              = 0
+  }
 
   network_configuration {
     subnets          = aws_subnet.private[*].id
@@ -2271,13 +2310,13 @@ resource "aws_ecs_task_definition" "front_api" {
 
   runtime_platform {
     operating_system_family = "LINUX"
-    cpu_architecture        = "X86_64"
+    cpu_architecture        = "ARM64"
   }
 
   container_definitions = jsonencode([
     {
       name      = "front-api"
-      image     = "${local.ecr_registry}/uday/front-api:latest"
+      image     = "${local.ecr_registry}/uday/front-api:latest-arm64"
       essential = true
 
       portMappings = [
@@ -2344,13 +2383,13 @@ resource "aws_ecs_task_definition" "front_workers" {
 
   runtime_platform {
     operating_system_family = "LINUX"
-    cpu_architecture        = "X86_64"
+    cpu_architecture        = "ARM64"
   }
 
   container_definitions = jsonencode([
     {
       name      = "front-workers"
-      image     = "${local.ecr_registry}/uday/front-workers:latest"
+      image     = "${local.ecr_registry}/uday/front-workers:latest-arm64"
       essential = true
 
       # No portMappings: worker-only (start_worker.js has no HTTP listener)
@@ -2496,13 +2535,13 @@ resource "aws_ecs_task_definition" "core_migrate" {
 
   runtime_platform {
     operating_system_family = "LINUX"
-    cpu_architecture        = "X86_64"
+    cpu_architecture        = "ARM64"
   }
 
   container_definitions = jsonencode([
     {
       name      = "core-migrate"
-      image     = "${local.ecr_registry}/uday/core:latest"
+      image     = "${local.ecr_registry}/uday/core:latest-arm64"
       essential = true
 
       # init_db creates both stores' tables (idempotent IF NOT EXISTS) and -
@@ -2548,13 +2587,13 @@ resource "aws_ecs_task_definition" "connectors_migrate" {
 
   runtime_platform {
     operating_system_family = "LINUX"
-    cpu_architecture        = "X86_64"
+    cpu_architecture        = "ARM64"
   }
 
   container_definitions = jsonencode([
     {
       name      = "connectors-migrate"
-      image     = "${local.ecr_registry}/uday/connectors:latest"
+      image     = "${local.ecr_registry}/uday/connectors:latest-arm64"
       essential = true
 
       # The image's WORKDIR is /app/connectors: esbuild bundles
@@ -2593,13 +2632,13 @@ resource "aws_ecs_task_definition" "front_migrate" {
 
   runtime_platform {
     operating_system_family = "LINUX"
-    cpu_architecture        = "X86_64"
+    cpu_architecture        = "ARM64"
   }
 
   container_definitions = jsonencode([
     {
       name      = "front-migrate"
-      image     = "${local.ecr_registry}/uday/front-workers:latest"
+      image     = "${local.ecr_registry}/uday/front-workers:latest-arm64"
       essential = true
 
       # The front-WORKERS image (not front-api): it carries the front

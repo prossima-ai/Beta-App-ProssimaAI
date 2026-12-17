@@ -2,6 +2,142 @@
 
 # Work history
 
+## COST-400 PHASE 3a — next cost round started from the user's "$531/month, get under $400" ask: measured run-rate re-baselined, connectors-workers CPU halved (512→256) + qdrant t4g.medium→t4g.small APPLIED LIVE + verified (task-def :14, in-place instance modify, probe 200/200), qdrant AMI PINNED killing the standing replace-noise; tika cut VETOED by evidence; 0 alarms throughout (branch ws-4/cost-400-phase3-rightsize, added 2026-12-17)
+
+**The re-measurement (reusable, updated numbers)**: user's $531/mo = the CURRENT
+daily burn ($17.7/day) — NOT the 30d-window rate ($1,008 annualized: early Dec
+still carried the pre-cost-400 shapes). Credits STILL cover 100% (Dec: $420
+usage vs $420 credit; ~$3.3k absorbed since Oct) — the $531 is gross burn, cash
+outlay $0; no savings-plan commitment while credits flow. Composition at
+$17.7/day: Fargate 12×1 tasks $191 (11 x86 + temporal ARM64), OpenSearch $43
+(t3.small, holds 1.85 MB, t3.micro DOES NOT EXIST for OpenSearch 2.x — enum-
+verified — so the domain is at its floor until core's ElasticsearchSearchStore
+is replaced with a Postgres store), ALB+NLB $36 (both load-bearing; ALB 3 AZs
+because Fargate tasks land in 3 AZs — AZ-trimming makes dead targets), qdrant
+t4g.medium+58GB $35, RDS db.t4g.small $36 (hosts app + temporal main +
+temporal visibility since the Dec-14 consolidation), EIPs×7+NAT+redis-micro+misc
+~$90, member account po-management side project ~$50 (OPERATOR's own — untouched
+without their word; their DB can't just STOP — RDS auto-restarts stopped
+instances after 7 days; pause = final snapshot then delete).
+
+**What landed (the latency-safe package, operator-approved after the "explain
+packages" round)**: (1) **connectors-workers cpu 512→256** (task-def :13→:14,
+plain targeted plan+apply) — 14d daily CPU max steady 15-17% of 0.5 vCPU, the
+single 100% burst day was the temporal-DB migration itself; memory STAYS 2 GB
+(0.99 GB measured peak; 1 GB sits at peak). (2) **qdrant t4g.small** (tfvars +
+var description; in-place stop/modify/start, 39s): instance ok/ok, same pinned
+IP 10.42.32.100, 50GB data volume re-attached, functional probe via a one-off
+Fargate curl task → `COLLECTIONS: 200` (the int8-quantized embedding collection
+intact) + `HEALTHZ: 200`. (3) **qdrant AMI PINNED literal** (was a live SSM
+lookup = every plan wanted to REPLACE the instance whenever AL2023 shipped —
+the standing "qdrant plan noise" and a data-volume hazard for targeted
+applies); the concurrent session's same-day out-of-band rebuild (new instance
+id, 08:48Z) had already consumed the drift, so the pinned plan came out
+`update in-place, 0 destroy` — the state-vs-live check that MUST precede any
+qdrant targeted apply. **VETOED by evidence: tika cpu cut** — 14d shows FOUR
+CONSECUTIVE 100%-CPU burst days (Dec 4-7) + Dec 16 = real parse work, not boot
+noise; halving doubles burst durations against caller timeouts (the prior
+session's "7.3% of 1 vCPU peak" was a Nov-window number). Deliberately NOT
+touched (operator latency bar): front-workers spot, litellm cpu, RDS micro,
+front-api sizes.
+
+**The verification harness that worked (qdrant probing from a laptop)**: SSM
+send-command is BROKEN on this awscli build (exit 255 "badly formed help
+string" with both --instance-ids and --targets forms — no fix found; botocore
+absent from system python) → probe = throwaway Fargate task. Lessons: (a) use
+an image the task's execution role can pull — execution-role ECR pulls are
+PER-REPO (litellm image from the connectors role = CannotPullContainerError
+403); the connectors image works and is node — HTTPS without curl via
+`https.request`; (b) NEVER bake the api key into the registered def — key
+rides run-task containerOverrides environment (def stays secret-free), all
+probe revisions deregistered after; (c) print FULL task ARNs — I truncated one
+with [-20:] and described a phantom task for 20 minutes; (d) this awscli's
+`--query` projections silently return None/empty on shapes that look right
+(third hit this session — dump plain JSON when a projection comes back empty).
+
+**Arithmetic for the remaining gap (for phase 3b/3c)**: done −$23 (7.7
+connectors-workers + 15.3 qdrant) → ~$508. Next levers, latency-safe: ARM64
+migration of the 11 x86 tasks (−$35; temporal already runs ARM64 = the
+in-fleet pattern; needs multi-arch build-aws so x86 task defs keep working
+until each flip), Fargate Spot on connectors-workers/tika/viz/web-session
+(−$19; NOT front-workers — interactive agent replies), tika cpu (re-gate on
+hourly burst analysis). **Member project DELETED same day (operator word:
+"po-management- delete it")**: EC2 po-management-ec2 terminated (root gp2
+volume died with it, DeleteOnTermination=true), RDS database-1 deleted
+AFTER final snapshot `po-management-final-20261217` (20 GB, available —
+~$1.9/mo while retained; drop it when the operator is confident),
+po-management-secrets → pending-deletion window; the account's EIP
+100.51.99.179 was the RDS SERVICE-MANAGED ENI's IP (ServiceManaged=rds) —
+ReleaseAddress says OperationNotPermitted until RDS finishes tearing the
+ENI down (poll-then-release watcher; can take an hour). NOT deleted: the
+other projects' cost400-pre-terminate snapshots (timesheet-production,
+prossima-website, ragAgent, openclaw_test, Prag-Frontend-v2, emprise-db,
+reminder-agent-prod finals — ~$5-8/mo, the ONLY remaining copies —
+operator call) and all S3 buckets (assets.prossimatech.com lives in THIS
+account and is a real platform hostname — never touch). Landed total:
+−$23 (phase 3a) − ~$50 (po-management) → ~$458 gross. Phase 3b (ARM +
+spot) → ~$404; tika cpu if clean → ~$396. Phase-4 code levers if they
+want ~$330-360: core ElasticsearchSearchStore → Postgres (−$43, kills the
+empty $43 domain), then scale-to-zero tika/viz/web-session (−$20).
+
+## COST-400 PHASE 3b (same session) — ARM64 Graviton + Fargate Spot + tika memory, PR'd as ONE phase-3 PR with the apply GATED on the post-merge build (branch ws-4/cost-400-phase3-rightsize, added 2026-12-17)
+
+**Design (per-arch tags, NOT manifest lists)**: build-aws.yml's build job is
+now a component × arch matrix. amd64 leg byte-equivalent to before (:sha +
+:latest roll); arm64 leg builds NATIVELY on GitHub's `ubuntu-24.04-arm`
+hosted runner (availability LIVE-PROVEN via a branch dispatch of the
+workflow: the arm64 job scheduled and ran, failing exactly at the expected
+OIDC trust-pin) and pushes `:{sha}-arm64` + rolls `:latest-arm64` on main.
+QEMU cross-builds were REJECTED: core/oauth cargo under emulation is a
+5-10x compile slowdown = hours, stalling the deploy flow. Kill-switch =
+`BUILD_ARM64` repo variable evaluated in resolve-components (the matrix
+context is NOT available in a job-level `if` — docs-confirmed; a job-level
+`if: matrix.arch == ...` fails at parse). Cache scopes split per arch.
+**Dockerfile readiness sweep**: all 11 fleet images arm64-clean EXCEPT
+front.Dockerfile's hardcoded `LD_PRELOAD=/usr/lib/x86_64-linux-gnu/
+libjemalloc.so.2` (both final stages) — fixed with a build-time symlink
+`ln -s /usr/lib/$(dpkg --print-architecture)-linux-gnu/libjemalloc.so.2
+/usr/local/lib/libjemalloc.so.2`; the two upstream digest pins (litellm
+ghcr, apache/tika) verified MULTI-ARCH manifest lists via
+`docker manifest inspect` (no re-pin needed); no arch-pinned downloads
+anywhere else.
+
+**TF (applied ONLY after the post-merge build verifies :latest-arm64 exists
+for every component)**: all 14 x86 task defs (11 services + core/connectors/
+front_migrate one-offs) flip `:latest` → `:latest-arm64` AND
+runtime_platform X86_64 → ARM64 in one change; FARGATE_SPOT
+(capacity_provider_strategy, weight 1 base 0) on connectors-workers/tika/
+web-session/viz ONLY (front-api, front-workers, core, oauth, litellm,
+connectors, temporal, egress-proxy stay on-demand — interactive path);
+tika memory 4096→2048 (30d peak 0.28 GB, 14d peak 0.51 GB — the Dec 4-7
+100%-CPU burst days veto CPU, not memory; CPU stays 0.5). **Per-service
+rollback = flip that service's tag back to `:latest` + X86_64 and
+re-apply** — this is WHY per-arch tags beat manifest lists: no
+build-atomics juggling, services migrate one at a time. FARGATE_SPOT is
+cluster-implicit (the cluster declares no custom capacity providers).
+Expected arm64 savings −$35/mo (20% of the $177 x86 Fargate spend) + spot
+−$19/mo on the 4 workers + tika −$6.9 → ~$396 gross projected post-apply.
+
+**Gotchas**: (1) a workflow file that exists ONLY on a branch cannot be
+workflow_dispatched (the registry builds from the default branch — 404);
+the arm-runner availability test instead rode build-aws.yml itself, which
+IS dispatchable by ref. (2) `gh run view --json jobs` + `--jq` on this
+box: fine via gh, but the run's arch isn't printed — verify the arm leg
+by its SCHEDULING (in_progress on the label) not its conclusion. (3)
+Spot conversions must REMOVE `launch_type` (a service may set one or the
+other, never both — TF would push both fields).
+
+**Gotchas (new)**: task-def SIZE-ONLY changes still need the SERVICE targeted
+in the plan (`-target=aws_ecs_service.X` pulls its task def in) — targeting
+the task def alone registers the new revision but the service stays on the
+old one (silent no-op). ECS "CPUUtilization" daily-MAX conflates deploys and
+work bursts — check the DAILY SERIES before halving, not the window max.
+`datetime.utcfromtimestamp` deprecation noise in python 3.14 — use
+`datetime.fromtimestamp(ts, datetime.UTC)`. The Dec-13 connectors-workers
+error flood (githubProcessIndexFileActivity "attempted more than 25 times",
+attempt 85639) is a PRE-EXISTING poisoned GitHub-connector retry loop,
+unrelated to cost work — worth its own ticket.
+
 ## DATADOG REMOVED COMPLETELY — epic #386 executed end-to-end across 5 legs (4 PRs merged 2026-12-15/16 + the code, infra, DB legs applied LIVE before their PRs); platform now runs plain awslogs + CloudWatch alarms with zero Datadog wiring; operator closure checklist at infra/aws/DATADOG_REMOVAL_CLOSEOUT.md; SPA tarball owed (added 2026-12-16)
 
 **The user's ask**: "Firstly remove data dog completely-- its not used by

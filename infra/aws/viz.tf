@@ -87,13 +87,13 @@ resource "aws_ecs_task_definition" "viz" {
 
   runtime_platform {
     operating_system_family = "LINUX"
-    cpu_architecture        = "X86_64"
+    cpu_architecture        = "ARM64"
   }
 
   container_definitions = jsonencode([
     {
       name      = "viz"
-      image     = "${local.ecr_registry}/uday/viz:latest"
+      image     = "${local.ecr_registry}/uday/viz:latest-arm64"
       essential = true
 
       portMappings = [
@@ -151,7 +151,14 @@ resource "aws_ecs_service" "viz" {
   task_definition = aws_ecs_task_definition.viz.arn
   desired_count   = 1
 
-  launch_type = "FARGATE"
+  # FARGATE_SPOT since 2026-12-17 (cost-400 phase 3b): rendering requests
+  # are stateless and short; a reclaim costs one retried render. See the
+  # connectors_workers service in ecs_app.tf for the general rationale.
+  capacity_provider_strategy {
+    capacity_provider = "FARGATE_SPOT"
+    weight            = 1
+    base              = 0
+  }
 
   network_configuration {
     subnets          = aws_subnet.private[*].id
