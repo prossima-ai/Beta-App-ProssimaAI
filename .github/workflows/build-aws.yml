@@ -90,6 +90,15 @@ jobs:
           # a job-level `if`, so the arch list is computed HERE and fed to
           # the build job's matrix): `gh variable set BUILD_ARM64 --body off`
           # drops every arm64 leg; unset/'on' keeps both arches.
+          # POST-FLIP WARNING: once any service's task def references
+          # :latest-arm64 (the phase 3b apply waves), `off` FREEZES that
+          # service's deploys — this leg is what rolls :latest-arm64, and the
+          # amd64 leg keeps rolling :latest, which nothing pulls anymore.
+          # `off` is a brake for the PRE-flip window (arm-runner outage).
+          # After the flip, recover an arm-runner outage by flipping the
+          # affected services back to `:latest` + X86_64 first (the
+          # per-service rollback in ecs_app.tf's D2-2 header), not by
+          # leaving this off.
           BUILD_ARM64: ${{ vars.BUILD_ARM64 }}
         run: |
           if [ "${BUILD_ARM64:-on}" = "off" ]; then
