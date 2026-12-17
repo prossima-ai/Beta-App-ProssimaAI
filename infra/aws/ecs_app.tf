@@ -16,6 +16,14 @@
 #        latest-arm64 + ARM64 — temporal led the way (C5's arm64 Docker Hub
 #        image); 20% cheaper Fargate Graviton pricing. Rollback per service
 #        = flip its tag back to `latest` + X86_64 and re-apply.
+#        APPLY GATE (pr-review gap 3): do NOT apply the ARM64 flip until the
+#        post-merge multi-arch build has landed `:latest-arm64` in EVERY
+#        uday/* repo — verify first:
+#          aws ecr describe-images --repository-name uday/<svc> \
+#            --image-ids imageTag=latest-arm64
+#        An apply before that CannotPullContainerError's every flipped
+#        service at once. The amd64 `latest` tags keep rolling as the
+#        per-service rollback target.
 #   D2-3 Secrets = Secrets Manager JSON shells populated OUT-OF-BAND by the
 #        operator (scripts/populate_d2_secrets.sh). Terraform creates the
 #        EMPTY secrets only - no aws_secretsmanager_secret_version - so zero
