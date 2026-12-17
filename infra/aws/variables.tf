@@ -432,7 +432,7 @@ variable "qdrant_image" {
 
 variable "qdrant_instance_type" {
   type        = string
-  description = "Instance class for the Qdrant node(s) - two until 2026-12-01, one since (cost-400). t4g.medium (Graviton, 4GB) per operator decision 2026-08-16: collections run scalar-int8 quantization with always_ram=true + memmap, which is RAM-hungry. linux/arm64 image verified for v1.18.3."
+  description = "Instance class for the Qdrant node(s) - two until 2026-12-01, one since (cost-400). t4g.medium (Graviton, 4GB) per operator decision 2026-08-16: collections run scalar-int8 quantization with always_ram=true + memmap, which is RAM-hungry. linux/arm64 image verified for v1.18.3. t4g.small (2GB) since 2026-12-17 (cost-400 phase 3, operator-approved): live corpus is tiny; revert = flip back + apply (in-place stop/modify/start)."
   default     = "t4g.medium"
 }
 

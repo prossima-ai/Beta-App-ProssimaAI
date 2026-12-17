@@ -137,9 +137,13 @@ qdrant_image = "qdrant/qdrant:v1.18.3"
 # t4g.medium (Graviton, 4GB) per operator decision 2026-08-16 — x 2 until
 # 2026-12-01, x 1 since (cost-400); 50GB gp3 per node; 30d daily snapshot
 # retention (mirrors the C1 backup posture).
+# 2026-12-17 (cost-400 phase 3): t4g.medium → t4g.small (2GB RAM) with the
+# operator's approval — collections are quantized-int8 always_ram over a
+# tiny corpus; a resize is a stop/modify/start (in-place, data volume
+# re-attaches, pinned IP). Revert = flip back + apply.
 # Termination protection stays ON (break-glass = flip here + the tf edits,
 # README "Teardown").
-qdrant_instance_type         = "t4g.medium"
+qdrant_instance_type         = "t4g.small"
 qdrant_storage_gb            = 50
 qdrant_backup_retention_days = 30
 qdrant_deletion_protection   = true

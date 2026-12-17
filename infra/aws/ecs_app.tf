@@ -1521,10 +1521,11 @@ resource "aws_ecs_task_definition" "connectors_workers" {
   requires_compatibilities = ["FARGATE"]
   network_mode             = "awsvpc"
   # CPU halved 2026-12-01 (cost-400; 30-day peak 10.0% of 1 vCPU) via a plain
-  # targeted apply. Memory kept at 2 GB (0.99 GB peak): 1.5 GB is not a
-  # valid Fargate size at 0.5 vCPU (1/2/3/4 GB only), and the only smaller
-  # valid size, 1 GB, would sit at the measured peak.
-  cpu                = 512
+  # targeted apply, then halved again 2026-12-17 (cost-400 phase 3; 14-day
+  # daily max steady at 15-17% of 0.5 vCPU, single 100% burst day = the
+  # temporal-DB migration itself). Memory kept at 2 GB (0.99 GB peak): 1.5 GB
+  # is not a valid Fargate size, and 1 GB would sit at the measured peak.
+  cpu                = 256
   memory             = 2048
   execution_role_arn = aws_iam_role.d2_execution["connectors"].arn
   task_role_arn      = aws_iam_role.d2_connectors_task.arn
