@@ -61,11 +61,24 @@ migration of the 11 x86 tasks (−$35; temporal already runs ARM64 = the
 in-fleet pattern; needs multi-arch build-aws so x86 task defs keep working
 until each flip), Fargate Spot on connectors-workers/tika/viz/web-session
 (−$19; NOT front-workers — interactive agent replies), tika cpu (re-gate on
-hourly burst analysis), member project (operator's call). Under-$400 without
-platform risk needs the member-project decision; with it: ~$454 → then
-ARM+spot → ~$400. Phase-4 code levers if they want ~$330: core
-ElasticsearchSearchStore → Postgres (−$43, kills the empty $43 domain), then
-scale-to-zero tika/viz/web-session (−$20).
+hourly burst analysis). **Member project DELETED same day (operator word:
+"po-management- delete it")**: EC2 po-management-ec2 terminated (root gp2
+volume died with it, DeleteOnTermination=true), RDS database-1 deleted
+AFTER final snapshot `po-management-final-20261217` (20 GB, available —
+~$1.9/mo while retained; drop it when the operator is confident),
+po-management-secrets → pending-deletion window; the account's EIP
+100.51.99.179 was the RDS SERVICE-MANAGED ENI's IP (ServiceManaged=rds) —
+ReleaseAddress says OperationNotPermitted until RDS finishes tearing the
+ENI down (poll-then-release watcher; can take an hour). NOT deleted: the
+other projects' cost400-pre-terminate snapshots (timesheet-production,
+prossima-website, ragAgent, openclaw_test, Prag-Frontend-v2, emprise-db,
+reminder-agent-prod finals — ~$5-8/mo, the ONLY remaining copies —
+operator call) and all S3 buckets (assets.prossimatech.com lives in THIS
+account and is a real platform hostname — never touch). Landed total:
+−$23 (phase 3a) − ~$50 (po-management) → ~$458 gross. Phase 3b (ARM +
+spot) → ~$404; tika cpu if clean → ~$396. Phase-4 code levers if they
+want ~$330-360: core ElasticsearchSearchStore → Postgres (−$43, kills the
+empty $43 domain), then scale-to-zero tika/viz/web-session (−$20).
 
 **Gotchas (new)**: task-def SIZE-ONLY changes still need the SERVICE targeted
 in the plan (`-target=aws_ecs_service.X` pulls its task def in) — targeting
