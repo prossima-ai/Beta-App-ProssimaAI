@@ -1,12 +1,15 @@
+import config from "@app/lib/api/config";
 import { UdayError } from "@app/lib/error";
 import { ConversationFactory } from "@app/tests/utils/ConversationFactory";
 import { FileFactory } from "@app/tests/utils/FileFactory";
 import { createPrivateApiMockRequest } from "@app/tests/utils/generic_private_api_tests";
 import { fileStorageMock } from "@app/tests/utils/mocks/file_storage";
 import { SpaceFactory } from "@app/tests/utils/SpaceFactory";
-import { Err } from "@app/types/shared/result";
+import type { AllSupportedFileContentType } from "@app/types/files";
+import { DocumentRenderer } from "@app/types/shared/document_renderer";
+import { Err, Ok } from "@app/types/shared/result";
 import { honoApp } from "@front-api/app";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@app/lib/api/data_sources", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@app/lib/api/data_sources")>()),
@@ -594,5 +597,109 @@ describe("POST /api/w/:wId/files/:fileId", () => {
       "https://cdn.example.com/files/w/ws/f/public"
     );
     expect(fileStorageMock.signedUrlCalls).toHaveLength(0);
+  });
+});
+
+describe("GET /api/w/:wId/files/:fileId?preview=pdf", () => {
+  const spreadsheetContentType =
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
+  let convertOfficeToPdfSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    fileStorageMock.setFileContent(() => Buffer.from("office-bytes"));
+
+    convertOfficeToPdfSpy = vi
+      .spyOn(DocumentRenderer.prototype, "convertOfficeToPdf")
+      .mockResolvedValue(new Ok(Buffer.from("pdf-bytes")));
+  });
+
+  afterEach(() => {
+    convertOfficeToPdfSpy.mockRestore();
+  });
+
+  async function createConversationFile(
+    contentType: AllSupportedFileContentType,
+    fileName: string
+  ) {
+    const { auth, user, workspace } = await createPrivateApiMockRequest({
+      method: "GET",
+      role: "user",
+    });
+
+    const conversation = await ConversationFactory.create(auth, {
+      agentConfigurationId: "test-agent",
+      messagesCreatedAt: [new Date()],
+    });
+
+    const file = await FileFactory.create(auth, user, {
+      contentType,
+      fileName,
+      fileSize: 1024,
+      status: "ready",
+      useCase: "conversation",
+      useCaseMetadata: {
+        conversationId: conversation.sId,
+      },
+    });
+
+    return { workspace, file };
+  }
+
+  // The front-api setup mocks the config module; getDocumentRendererUrl is a
+  // vi.fn that always returns a URL — override it once for the unconfigured arm.
+  it("returns 503 when no document renderer is configured", async () => {
+    vi.mocked(config.getDocumentRendererUrl).mockReturnValueOnce(undefined);
+
+    const { workspace, file } = await createConversationFile(
+      spreadsheetContentType,
+      "report.xlsx"
+    );
+
+    const response = await honoApp.request(
+      fileUrl(workspace, file.sId, "?preview=pdf")
+    );
+
+    expect(response.status).toBe(503);
+    expect(convertOfficeToPdfSpy).not.toHaveBeenCalled();
+  });
+
+  it("converts an Office file to PDF and serves it inline", async () => {
+    const { workspace, file } = await createConversationFile(
+      spreadsheetContentType,
+      "report.xlsx"
+    );
+
+    const response = await honoApp.request(
+      fileUrl(workspace, file.sId, "?preview=pdf")
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("application/pdf");
+    expect(response.headers.get("content-disposition")).toContain("inline");
+    expect(response.headers.get("content-disposition")).toContain("report.pdf");
+    expect(await response.text()).toBe("pdf-bytes");
+    expect(convertOfficeToPdfSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns 400 for non-Office files without calling the renderer", async () => {
+    const { workspace, file } = await createConversationFile(
+      "application/pdf",
+      "doc.pdf"
+    );
+
+    const response = await honoApp.request(
+      fileUrl(workspace, file.sId, "?preview=pdf")
+    );
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: {
+        type: "invalid_request_error",
+        message: "PDF preview is only supported for Office file types.",
+      },
+    });
+    expect(convertOfficeToPdfSpy).not.toHaveBeenCalled();
   });
 });

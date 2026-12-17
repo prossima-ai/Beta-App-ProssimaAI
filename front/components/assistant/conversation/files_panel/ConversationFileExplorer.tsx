@@ -2,6 +2,8 @@ import { useConversationSidePanelContext } from "@app/components/assistant/conve
 import { FileExplorer } from "@app/components/file_explorer/FileExplorer";
 import type {
   FileEntry,
+  FileExplorerEntry,
+  FileExplorerMenuAction,
   FileExplorerPathEntry,
 } from "@app/components/file_explorer/types";
 import { useFileDownload } from "@app/components/file_explorer/useFileDownload";
@@ -14,9 +16,9 @@ import {
   type ConversationWithoutContentType,
   isPodConversation,
 } from "@app/types/assistant/conversation";
-import { opensInSidePanel } from "@app/types/files";
+import { isInteractiveContentType } from "@app/types/files";
 import type { LightWorkspaceType } from "@app/types/user";
-import { Button, XClose } from "@uday-tt/sparkle";
+import { Button, Eye, XClose } from "@uday-tt/sparkle";
 import { useCallback, useMemo } from "react";
 
 const POD_CONVERSATION_SCOPE_ROOTS = ["conversation", "pod"] as const;
@@ -75,11 +77,38 @@ export function ConversationFileExplorer({
 
   const onOpenInPanel = useCallback(
     (entry: FileEntry): boolean => {
-      if (opensInSidePanel(entry.contentType)) {
-        openPanel({ type: "file_preview", filePath: entry.path });
-        return true;
+      // Every file type opens in the side panel: the panel renders a download
+      // fallback for types with no inline preview.
+      openPanel({ type: "file_preview", filePath: entry.path });
+      return true;
+    },
+    [openPanel]
+  );
+
+  // Kebab "Open" so every row carries an explicit open affordance — including
+  // types whose row click downloads (no inline preview).
+  const getExtraFileMenuItems = useCallback(
+    (entry: FileExplorerEntry): FileExplorerMenuAction[] => {
+      if (entry.kind !== "file") {
+        return [];
       }
-      return false;
+
+      return [
+        {
+          label: "Open",
+          icon: Eye,
+          onClick: () => {
+            if (isInteractiveContentType(entry.contentType) && entry.fileId) {
+              openPanel({
+                type: "interactive_content",
+                fileId: entry.fileId,
+              });
+              return;
+            }
+            openPanel({ type: "file_preview", filePath: entry.path });
+          },
+        },
+      ];
     },
     [openPanel]
   );
@@ -114,6 +143,7 @@ export function ConversationFileExplorer({
           onFileDownload={onFileDownload}
           onOpenInteractive={onOpenInteractive}
           onOpenInPanel={onOpenInPanel}
+          getExtraFileMenuItems={getExtraFileMenuItems}
           owner={owner}
           virtualScopeRoots={isPod ? POD_CONVERSATION_SCOPE_ROOTS : undefined}
         />

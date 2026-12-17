@@ -499,6 +499,36 @@ export type OfficePdfResult = {
 };
 
 /**
+ * Convert an in-memory Office document to PDF using Gotenberg's LibreOffice
+ * route. `rendererUrl` is the Gotenberg base URL; the caller is responsible
+ * for checking it is configured before calling this.
+ */
+async function renderOfficeBufferToPdf(
+  fileBuffer: Buffer,
+  fileName: string,
+  rendererUrl: string
+): Promise<Result<OfficePdfResult, OfficePdfError>> {
+  const renderer = new DocumentRenderer(rendererUrl, logger, {
+    timeoutMs: OFFICE_PDF_CONVERSION_TIMEOUT_MS,
+  });
+
+  const conversionResult = await renderer.convertOfficeToPdf(
+    fileBuffer,
+    fileName
+  );
+  if (conversionResult.isErr()) {
+    return new Err(
+      new OfficePdfError("conversion_failed", conversionResult.error.message)
+    );
+  }
+
+  return new Ok({
+    pdfBuffer: conversionResult.value,
+    pdfFileName: fileName.replace(/\.[^.]+$/, ".pdf"),
+  });
+}
+
+/**
  * Read an Office file at `canonicalPath` from GCS and convert it to PDF using
  * Gotenberg's LibreOffice route. `rendererUrl` is the Gotenberg base URL; the
  * caller is responsible for checking it is configured before calling this.
@@ -555,24 +585,45 @@ export async function convertCanonicalFileToPdf(
   const fileBuffer = await readableToBuffer(readResult.value);
   const fileName = path.posix.basename(canonicalPath);
 
-  const renderer = new DocumentRenderer(rendererUrl, logger, {
-    timeoutMs: OFFICE_PDF_CONVERSION_TIMEOUT_MS,
-  });
+  return renderOfficeBufferToPdf(fileBuffer, fileName, rendererUrl);
+}
 
-  const conversionResult = await renderer.convertOfficeToPdf(
-    fileBuffer,
-    fileName
-  );
-  if (conversionResult.isErr()) {
+/**
+ * Convert a GCS-backed FileResource (Office document) to PDF, the
+ * FileResource-based counterpart of `convertCanonicalFileToPdf`. `rendererUrl`
+ * is the Gotenberg base URL; the caller is responsible for checking it is
+ * configured before calling this.
+ */
+export async function convertFileResourceToPdf(
+  auth: Authenticator,
+  file: FileResource,
+  rendererUrl: string
+): Promise<Result<OfficePdfResult, OfficePdfError>> {
+  if (file.fileSize > OFFICE_PDF_MAX_SIZE_BYTES) {
     return new Err(
-      new OfficePdfError("conversion_failed", conversionResult.error.message)
+      new OfficePdfError(
+        "too_large",
+        `File exceeds the ${OFFICE_PDF_MAX_SIZE_BYTES / 1024 / 1024} MB limit for PDF preview.`
+      )
     );
   }
 
-  return new Ok({
-    pdfBuffer: conversionResult.value,
-    pdfFileName: fileName.replace(/\.[^.]+$/, ".pdf"),
-  });
+  if (
+    !OFFICE_PREVIEW_CONTENT_TYPES.has(stripMimeParameters(file.contentType))
+  ) {
+    return new Err(
+      new OfficePdfError(
+        "unsupported_type",
+        "PDF preview is only supported for Office file types."
+      )
+    );
+  }
+
+  const fileBuffer = await readableToBuffer(
+    file.getReadStream({ auth, version: "original" })
+  );
+
+  return renderOfficeBufferToPdf(fileBuffer, file.fileName, rendererUrl);
 }
 
 /**

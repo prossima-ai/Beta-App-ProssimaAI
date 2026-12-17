@@ -8559,6 +8559,18 @@
                 "download"
               ]
             }
+          },
+          {
+            "in": "query",
+            "name": "preview",
+            "required": false,
+            "description": "When set to \"pdf\", converts Office files to PDF and serves the converted document inline",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pdf"
+              ]
+            }
           }
         ],
         "security": [

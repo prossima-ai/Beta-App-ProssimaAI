@@ -124,7 +124,9 @@ describe("AgentMessageMarkdown - Integration Tests", () => {
       );
 
       const fileLink = screen.getByRole("button", { name: "booklet.pdf" });
-      expect(fileLink.parentElement).toHaveTextContent(
+      // The inline citation (button + hover menu) wraps in a span that stays
+      // inline within the sentence's text block.
+      expect(fileLink.closest("div, p")).toHaveTextContent(
         "Open booklet.pdf for the details."
       );
       expect(container.querySelector("a[href*='download=1']")).toBeNull();

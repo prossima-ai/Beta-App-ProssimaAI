@@ -1,4 +1,6 @@
+import config from "@app/lib/api/config";
 import { getOrCreateConversationDataSourceFromFile } from "@app/lib/api/data_sources";
+import { convertFileResourceToPdf } from "@app/lib/api/files/file_system_ops";
 import { processAndStoreFile } from "@app/lib/api/files/processing";
 import { isSandboxRawDelimitedConversationFile } from "@app/lib/api/files/sandbox_raw";
 import {
@@ -15,6 +17,10 @@ import logger from "@app/logger/logger";
 import { isConversationFileUseCase } from "@app/types/files";
 import { readableToReadableStream } from "@app/types/shared/utils/streams";
 import { createHono } from "@front-api/lib/hono";
+import {
+  officePdfErrorResponse,
+  officePdfSuccessResponse,
+} from "@front-api/lib/office_pdf";
 import type { WorkspaceAwareCtx } from "@front-api/middlewares/ctx";
 import { apiError } from "@front-api/middlewares/utils";
 import { validate } from "@front-api/middlewares/validator";
@@ -106,6 +112,13 @@ const app = createHono<WorkspaceAwareCtx & { Bindings: HttpBindings }>();
  *         schema:
  *           type: string
  *           enum: [view, download]
+ *       - in: query
+ *         name: preview
+ *         required: false
+ *         description: When set to "pdf", converts Office files to PDF and serves the converted document inline
+ *         schema:
+ *           type: string
+ *           enum: [pdf]
  *     security:
  *       - BearerAuth: []
  *     responses:
@@ -210,6 +223,33 @@ app.get("/", validate("param", ParamsSchema), async (ctx) => {
   const accessCheck = await checkFileAccess(ctx, file);
   if (accessCheck) {
     return accessCheck;
+  }
+
+  // ?preview=pdf converts Office files to PDF via Gotenberg's LibreOffice
+  // route (mirrors the path-based files route). Only the converted PDF is
+  // served, so unsafe-to-display source types never reach the browser.
+  if (ctx.req.query("preview") === "pdf") {
+    const rendererUrl = config.getDocumentRendererUrl();
+    if (!rendererUrl) {
+      return apiError(ctx, {
+        status_code: 503,
+        api_error: {
+          type: "internal_server_error",
+          message: "PDF preview is not configured.",
+        },
+      });
+    }
+
+    const conversionResult = await convertFileResourceToPdf(
+      auth,
+      file,
+      rendererUrl
+    );
+    if (conversionResult.isErr()) {
+      return officePdfErrorResponse(ctx, conversionResult.error);
+    }
+
+    return officePdfSuccessResponse(conversionResult.value);
   }
 
   const action = getSecureFileAction(ctx.req.query("action"), file);

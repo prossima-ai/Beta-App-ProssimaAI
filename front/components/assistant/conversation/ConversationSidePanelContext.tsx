@@ -5,6 +5,7 @@ import { useHashParam } from "@app/hooks/useHashParams";
 import type { ConversationSidePanelType } from "@app/types/conversation_side_panel";
 import {
   AGENT_ACTIONS_SIDE_PANEL_TYPE,
+  encodeFilePreviewPanelData,
   FILE_PREVIEW_SIDE_PANEL_TYPE,
   FILES_SIDE_PANEL_TYPE,
   FULL_SCREEN_HASH_PARAM,
@@ -31,6 +32,12 @@ type OpenPanelParams =
   | {
       type: "file_preview";
       filePath: string;
+      fileId?: never;
+    }
+  | {
+      type: "file_preview";
+      fileId: string;
+      filePath?: never;
     }
   | {
       type: "files";
@@ -48,7 +55,7 @@ const isSupportedPanelType = (
   type === "files" ||
   type === "plan";
 
-interface ConversationSidePanelContextType {
+export interface ConversationSidePanelContextType {
   currentPanel: ConversationSidePanelType;
   openPanel: (params: OpenPanelParams) => void;
   togglePanel: (params: OpenPanelParams) => void;
@@ -162,7 +169,13 @@ export function ConversationSidePanelProvider({
           break;
 
         case FILE_PREVIEW_SIDE_PANEL_TYPE:
-          setData(params.filePath);
+          setData(
+            encodeFilePreviewPanelData(
+              params.filePath !== undefined
+                ? { kind: "file_path", filePath: params.filePath }
+                : { kind: "file_id", fileId: params.fileId }
+            )
+          );
           break;
 
         case FILES_SIDE_PANEL_TYPE:

@@ -19,6 +19,9 @@ interface FileCitationCardPropsBase {
   icon: FileCitationCardIcon;
   isLoading?: boolean;
   loadingLabel?: string;
+  // Extra action(s) rendered in the card's hover-revealed action slot, next to
+  // the remove button (e.g. the Open/Download kebab menu).
+  menu?: React.ReactNode;
   onRemove?: () => void;
   size?: FileCitationCardSize;
   title: string;
@@ -106,6 +109,7 @@ export function FileCitationCard(props: FileCitationCardProps) {
     icon,
     isLoading,
     loadingLabel,
+    menu,
     onRemove,
     size = "md",
     title,
@@ -164,14 +168,20 @@ export function FileCitationCard(props: FileCitationCardProps) {
   const onClick = "onClick" in props ? props.onClick : undefined;
 
   const layout = getFileCitationCardLayout(size);
-  const action = onRemove ? (
-    <CitationClose
-      onClick={(e) => {
-        e.stopPropagation();
-        onRemove();
-      }}
-    />
-  ) : undefined;
+  const action =
+    menu || onRemove ? (
+      <div className="flex items-center gap-0.5">
+        {menu}
+        {onRemove ? (
+          <CitationClose
+            onClick={(e) => {
+              e.stopPropagation();
+              onRemove();
+            }}
+          />
+        ) : undefined}
+      </div>
+    ) : undefined;
 
   const interior = (
     <>

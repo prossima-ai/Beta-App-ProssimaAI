@@ -25,13 +25,15 @@ interface PreviewableFile {
   contentType: string;
 }
 
-type FilePreviewContextType = {
+export type FilePreviewContextType = {
   openFilePreview: (file: PreviewableFile) => void;
+  resolveFileDownloadUrl: (file: PreviewableFile) => string | null;
   resolveFileIdFromPath: (filePath: string) => Promise<string | null>;
 };
 
-const FilePreviewContext = createContext<FilePreviewContextType>({
+export const FilePreviewContext = createContext<FilePreviewContextType>({
   openFilePreview: () => {},
+  resolveFileDownloadUrl: () => null,
   resolveFileIdFromPath: () => Promise.resolve(null),
 });
 
@@ -97,6 +99,19 @@ export function FilePreviewProvider({
     [owner]
   );
 
+  const resolveFileDownloadUrl = useCallback(
+    (file: PreviewableFile): string | null => {
+      if (file.filePath) {
+        return getFilePathDownloadUrl(owner, file.filePath);
+      }
+      if (file.fileId) {
+        return getFileDownloadUrl(owner, file.fileId);
+      }
+      return null;
+    },
+    [owner]
+  );
+
   const handleDownload = useCallback(async () => {
     if (previewState?.downloadUrl) {
       window.open(previewState.downloadUrl, "_blank");
@@ -104,8 +119,8 @@ export function FilePreviewProvider({
   }, [previewState?.downloadUrl]);
 
   const contextValue = useMemo(
-    () => ({ openFilePreview, resolveFileIdFromPath }),
-    [openFilePreview, resolveFileIdFromPath]
+    () => ({ openFilePreview, resolveFileDownloadUrl, resolveFileIdFromPath }),
+    [openFilePreview, resolveFileDownloadUrl, resolveFileIdFromPath]
   );
 
   return (
