@@ -80,6 +80,53 @@ spot) → ~$404; tika cpu if clean → ~$396. Phase-4 code levers if they
 want ~$330-360: core ElasticsearchSearchStore → Postgres (−$43, kills the
 empty $43 domain), then scale-to-zero tika/viz/web-session (−$20).
 
+## COST-400 PHASE 3b (same session) — ARM64 Graviton + Fargate Spot + tika memory, PR'd as ONE phase-3 PR with the apply GATED on the post-merge build (branch ws-4/cost-400-phase3-rightsize, added 2026-12-17)
+
+**Design (per-arch tags, NOT manifest lists)**: build-aws.yml's build job is
+now a component × arch matrix. amd64 leg byte-equivalent to before (:sha +
+:latest roll); arm64 leg builds NATIVELY on GitHub's `ubuntu-24.04-arm`
+hosted runner (availability LIVE-PROVEN via a branch dispatch of the
+workflow: the arm64 job scheduled and ran, failing exactly at the expected
+OIDC trust-pin) and pushes `:{sha}-arm64` + rolls `:latest-arm64` on main.
+QEMU cross-builds were REJECTED: core/oauth cargo under emulation is a
+5-10x compile slowdown = hours, stalling the deploy flow. Kill-switch =
+`BUILD_ARM64` repo variable evaluated in resolve-components (the matrix
+context is NOT available in a job-level `if` — docs-confirmed; a job-level
+`if: matrix.arch == ...` fails at parse). Cache scopes split per arch.
+**Dockerfile readiness sweep**: all 11 fleet images arm64-clean EXCEPT
+front.Dockerfile's hardcoded `LD_PRELOAD=/usr/lib/x86_64-linux-gnu/
+libjemalloc.so.2` (both final stages) — fixed with a build-time symlink
+`ln -s /usr/lib/$(dpkg --print-architecture)-linux-gnu/libjemalloc.so.2
+/usr/local/lib/libjemalloc.so.2`; the two upstream digest pins (litellm
+ghcr, apache/tika) verified MULTI-ARCH manifest lists via
+`docker manifest inspect` (no re-pin needed); no arch-pinned downloads
+anywhere else.
+
+**TF (applied ONLY after the post-merge build verifies :latest-arm64 exists
+for every component)**: all 14 x86 task defs (11 services + core/connectors/
+front_migrate one-offs) flip `:latest` → `:latest-arm64` AND
+runtime_platform X86_64 → ARM64 in one change; FARGATE_SPOT
+(capacity_provider_strategy, weight 1 base 0) on connectors-workers/tika/
+web-session/viz ONLY (front-api, front-workers, core, oauth, litellm,
+connectors, temporal, egress-proxy stay on-demand — interactive path);
+tika memory 4096→2048 (30d peak 0.28 GB, 14d peak 0.51 GB — the Dec 4-7
+100%-CPU burst days veto CPU, not memory; CPU stays 0.5). **Per-service
+rollback = flip that service's tag back to `:latest` + X86_64 and
+re-apply** — this is WHY per-arch tags beat manifest lists: no
+build-atomics juggling, services migrate one at a time. FARGATE_SPOT is
+cluster-implicit (the cluster declares no custom capacity providers).
+Expected arm64 savings −$35/mo (20% of the $177 x86 Fargate spend) + spot
+−$19/mo on the 4 workers + tika −$6.9 → ~$396 gross projected post-apply.
+
+**Gotchas**: (1) a workflow file that exists ONLY on a branch cannot be
+workflow_dispatched (the registry builds from the default branch — 404);
+the arm-runner availability test instead rode build-aws.yml itself, which
+IS dispatchable by ref. (2) `gh run view --json jobs` + `--jq` on this
+box: fine via gh, but the run's arch isn't printed — verify the arm leg
+by its SCHEDULING (in_progress on the label) not its conclusion. (3)
+Spot conversions must REMOVE `launch_type` (a service may set one or the
+other, never both — TF would push both fields).
+
 **Gotchas (new)**: task-def SIZE-ONLY changes still need the SERVICE targeted
 in the plan (`-target=aws_ecs_service.X` pulls its task def in) — targeting
 the task def alone registers the new revision but the service stays on the
